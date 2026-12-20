@@ -106,3 +106,7 @@ input[type="date"], input[type="time"] { color-scheme: dark; }
 .profile-goal-label { white-space: nowrap; overflow-wrap: normal; font-size: clamp(.625rem, 2.8vw, .75rem); line-height: 1rem; }
 .profile-data-action { white-space: nowrap; overflow-wrap: normal; font-size: clamp(.625rem, 2.8vw, .75rem); }
 @media (prefers-reduced-motion: reduce) { .rise, .sheet-in { animation: none; } }
+
+/* Fit long Russian month names without truncating the action label. */
+.calendar-copy-button { min-height: 2.75rem; padding-inline: .5rem; font-size: clamp(.625rem, 2.8vw, .75rem); line-height: 1.25; }
+.calendar-copy-button > span { white-space: normal; overflow-wrap: normal; text-align: center; }
