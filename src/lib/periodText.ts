@@ -1,6 +1,7 @@
+import { validWeight } from "./validation";
 import { mealLabel } from "./dayText";
 import { round, shiftDate, sumTotals } from "./nutrition";
-import type { Macros, Meal, Targets } from "./types";
+import type { Macros, Meal, Targets, WeighIn } from "./types";
 
 /**
  * Экспорт питания за период: месяц, прошлый месяц или неделя.
@@ -233,6 +234,35 @@ export interface PeriodTextInput {
   name?: string;
   /** добавить под каждым днём приёмы пищи и продукты */
   includeProducts?: boolean;
+  /** Real measurements from Progress; missing months carry the last known measurement forward. */
+  weights?: WeighIn[];
+}
+
+function orderedWeights(weights: WeighIn[]) {
+  return [...new Map(weights.filter(validWeight).map((w) => [w.date, w])).values()]
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function weightNumber(weight: number) {
+  return String(round(weight, 1)).replace(".", ",");
+}
+
+function weightPeriodLines(weights: WeighIn[], from: string, to: string): string[] {
+  const before = weights.filter((w) => w.date < from).at(-1);
+  const during = weights.filter((w) => w.date >= from && w.date <= to);
+  const start = during.find((w) => w.date === from) ?? before;
+  const end = during.at(-1) ?? before;
+  const describe = (w: WeighIn) => `${weightNumber(w.weight)} кг (замер ${dottedDate(w.date)})`;
+  const lines = [`Вес на начало месяца: ${start ? describe(start) : "нет замера на начало месяца"}`];
+  if (during.length) lines.push(`Взвешивания за месяц: ${during.map((w) => `${dottedDate(w.date)} — ${weightNumber(w.weight)} кг`).join(" → ")}`);
+  else lines.push("В этом месяце взвешиваний нет; указан последний известный вес, не новый замер.");
+  lines.push(`Вес на конец месяца: ${end ? describe(end) : "нет данных"}`);
+  const baseline = start ?? during[0];
+  if (baseline && end && baseline.date !== end.date) {
+    const delta = round(end.weight - baseline.weight, 1);
+    lines.push(`Изменение веса по замерам: ${delta > 0 ? "+" : ""}${weightNumber(delta)} кг`);
+  }
+  return lines;
 }
 
 /**
@@ -240,12 +270,14 @@ export interface PeriodTextInput {
  * среднее в день. Такую выгрузку можно вставить в заметки или отправить
  * тренеру — БЖУ за каждый день и за месяц видно целиком.
  */
-export function buildPeriodText({ from, to, meals, targets, name, includeProducts = false }: PeriodTextInput) {
+export function buildPeriodText({ from, to, meals, targets, name, includeProducts = false, weights }: PeriodTextInput) {
   const summary = summarizePeriod(meals, from, to);
   const lines: string[] = [`Питание за ${periodLabel(from, to)}`, `Период: ${dottedDate(from)} – ${dottedDate(to)}`];
   const who = name?.trim();
   if (who) lines.push(`Профиль: ${who}`);
   lines.push("", `Норма в день: ${num(targets.calories)} ккал · белки ${num(targets.protein)} г · жиры ${num(targets.fat)} г · углеводы ${num(targets.carbs)} г`, "");
+
+  if (weights) lines.push(...weightPeriodLines(orderedWeights(weights), from, to), "");
 
   if (!summary.daysWithEntries) {
     lines.push("За этот период записей нет.");
@@ -274,5 +306,60 @@ export function buildPeriodText({ from, to, meals, targets, name, includeProduct
   if (summary.daysWithEntries) lines.push(`В среднем за день: ${totalsLine(summary.average)}`);
   if (summary.emptyDays.length) lines.push(`Без записей: ${emptyDaysText(summary.emptyDays)}`);
 
+  return lines.join("\n");
+}
+
+/** Entire saved diary, grouped by recorded month; empty intervening months are not expanded. */
+export function buildAllTimeText({ meals, targets, name, includeProducts = false, weights }: Omit<PeriodTextInput, "from" | "to">) {
+  const months = new Map<string, Meal[]>();
+  const dates = new Set<string>();
+  const totals = emptyTotals();
+  for (const meal of meals) {
+    if (!meal.entries.length) continue;
+    const month = meal.date.slice(0, 7);
+    const group = months.get(month) ?? [];
+    group.push(meal);
+    months.set(month, group);
+    dates.add(meal.date);
+    const current = sumTotals(meal.entries);
+    totals.kcal += current.kcal;
+    totals.protein += current.protein;
+    totals.fat += current.fat;
+    totals.carbs += current.carbs;
+  }
+  const measurements = orderedWeights(weights ?? []);
+  const monthKeys = new Set([...months.keys(), ...measurements.map((w) => w.date.slice(0, 7))]);
+  const lines = ["Питание за всё время — по месяцам"];
+  if (!monthKeys.size) return `${lines[0]}\n\nЗаписей о питании пока нет.`;
+  const sortedDates = [...dates, ...measurements.map((w) => w.date)].sort();
+  lines.push(`Период записей: ${dottedDate(sortedDates[0])} – ${dottedDate(sortedDates[sortedDates.length - 1])}`);
+  lines.push("Норма в разделах — текущая норма профиля, не историческая.");
+  if (measurements.length) {
+    const first = measurements[0];
+    const last = measurements[measurements.length - 1];
+    lines.push(`Вес по всей истории: ${weightNumber(first.weight)} кг (${dottedDate(first.date)}) → ${weightNumber(last.weight)} кг (${dottedDate(last.date)})`);
+    lines.push("Месяц без взвешиваний использует последний известный замер; будущие замеры не подставляются назад.");
+    lines.push("Вес по месяцам (на конец месяца):");
+    for (const month of [...monthKeys].sort()) {
+      const { from, to } = monthRange(month);
+      const known = measurements.filter((w) => w.date <= to).at(-1);
+      lines.push(`• ${monthLabel(month)} — ${known ? `${weightNumber(known.weight)} кг${known.date < from ? " (без новых замеров)" : ""}` : "нет данных"}`);
+    }
+  }
+  for (const month of [...monthKeys].sort()) {
+    lines.push("", buildPeriodText({
+      ...monthRange(month), meals: months.get(month) ?? [], targets, name, includeProducts,
+      weights: weights ? measurements : undefined,
+    }));
+  }
+  lines.push("", `Всего за всё время: ${totalsLine(totals)}`);
+  lines.push(`Месяцев с записями: ${months.size}`);
+  lines.push(`Дней с записями за всё время: ${dates.size}`);
+  if (dates.size) lines.push(`В среднем за день с записями: ${totalsLine({
+    kcal: totals.kcal / dates.size,
+    protein: totals.protein / dates.size,
+    fat: totals.fat / dates.size,
+    carbs: totals.carbs / dates.size,
+  })}`);
   return lines.join("\n");
 }

@@ -13,7 +13,7 @@ import type { BasketItem } from "../lib/types";
 import { sameBarcode } from "../lib/barcode";
 import { calculate, formatCalculatorResult, type CalculatorOperator } from "../lib/calculator";
 import { buildDayRationText } from "../lib/dayText";
-import { buildPeriodText, monthLabel, monthRange } from "../lib/periodText";
+import { buildAllTimeText, buildPeriodText, monthLabel, monthRange } from "../lib/periodText";
 import { copyText } from "../lib/clipboard";
 import { Bar, Btn, Empty, Field, IconBtn, Ring, Sheet, noSuggest, numField } from "./ui";
 import AddFood from "./AddFood";
@@ -1278,12 +1278,25 @@ function CalendarView({
       from: range.from,
       to: range.to,
       meals: state.meals,
+      weights: state.weights,
       targets,
       name: state.profile?.name,
       includeProducts: withProducts,
     });
     const done = await copyText(text);
     setCopyNote(done ? "Скопировано — можно вставлять" : "Не получилось скопировать");
+  }
+
+  async function copyAllTime() {
+    const text = buildAllTimeText({
+      meals: state.meals,
+      weights: state.weights,
+      targets,
+      name: state.profile?.name,
+      includeProducts: withProducts,
+    });
+    const done = await copyText(text);
+    setCopyNote(done ? "Питание за всё время скопировано — можно вставлять" : "Не получилось скопировать");
   }
 
   function moveMonth(delta: number) {
@@ -1332,10 +1345,13 @@ function CalendarView({
           );
         })}
       </div>
-      {/* Кнопка выгрузки: календарь остаётся как был, добавляется только копирование месяца. */}
+      {/* Both exports use the same product-detail setting. */}
       <div className="rounded-2xl border border-line bg-panel2/40 p-3" data-no-swipe>
-        <Btn className="w-full" onClick={copyMonth}>
-          <span className="truncate">📋 Скопировать за {monthLabel(month)}</span>
+        <Btn size="sm" className="calendar-copy-button w-full" onClick={copyMonth}>
+          <span>📋 Скопировать за {monthLabel(month)}</span>
+        </Btn>
+        <Btn variant="soft" size="sm" className="calendar-copy-button mt-2 w-full" onClick={copyAllTime}>
+          <span>📋 Скопировать за всё время</span>
         </Btn>
         <label className="mt-2 flex items-center justify-center gap-2 text-[11px] text-mute">
           <input
@@ -1347,10 +1363,10 @@ function CalendarView({
           С продуктами и граммовками
         </label>
         {copyNote ? (
-          <p className="mt-2 text-center text-[11px] font-semibold text-acc2">✓ {copyNote}</p>
+          <p role="status" className="mt-2 text-center text-[11px] font-semibold text-acc2">{copyNote}</p>
         ) : (
           <p className="mt-2 text-center text-[10px] leading-snug text-mute">
-            В тексте — каждый день месяца с днём недели, датой, съеденным и БЖУ, итог и среднее за месяц.
+            За месяц — дни, БЖУ и вес. За всё время — питание и динамика веса по месяцам с общим итогом.
           </p>
         )}
       </div>

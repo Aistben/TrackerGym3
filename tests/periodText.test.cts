@@ -120,3 +120,75 @@ test("полная дата с днём недели для выгрузки", (
   assert.equal(fullWeekdayDate("2026-11-04"), "среда, 4 ноября 2026");
   assert.equal(fullWeekdayDate("2026-10-30"), "пятница, 30 октября 2026");
 });
+
+test("всё время: месяцы по порядку, все записи и общие итоги без пустых месяцев", async () => {
+  const { buildAllTimeText } = await import("../src/lib/periodText");
+  const text = buildAllTimeText({ meals: [...october].reverse(), targets });
+  assert.ok(text.includes("Питание за всё время — по месяцам"));
+  assert.ok(text.indexOf("Питание за октябрь 2026") < text.indexOf("Питание за ноябрь 2026"));
+  assert.ok(text.includes("Всего за всё время: 772 ккал · Б 76 г · Ж 22 г · У 68 г"));
+  assert.ok(text.includes("Дней с записями за всё время: 2"));
+  assert.ok(text.includes("Месяцев с записями: 2"));
+  assert.ok(!text.includes("Овсянка"));
+});
+
+test("всё время: продукты по галочке и история разных лет", async () => {
+  const { buildAllTimeText } = await import("../src/lib/periodText");
+  const old = meal("old", "2020-01-01", "08:00", "Завтрак", "Хлеб", 50, 200, 8, 2, 40);
+  const text = buildAllTimeText({ meals: [...october, old, { ...old, id: "empty", date: "2010-01-01", entries: [] }], targets, includeProducts: true });
+  assert.ok(text.includes("Питание за январь 2020"));
+  assert.ok(text.includes("Овсянка — 100 г"));
+  assert.ok(text.includes("Хлеб — 50 г"));
+  assert.ok(!text.includes("Питание за январь 2010"));
+  assert.ok(!text.includes("Питание за февраль 2020"));
+  assert.ok(text.includes("Всего за всё время: 872 ккал"));
+  assert.ok(text.includes("Дней с записями за всё время: 3"));
+});
+
+test("всё время: пустой дневник не даёт NaN и пустых месяцев", async () => {
+  const { buildAllTimeText } = await import("../src/lib/periodText");
+  const text = buildAllTimeText({ meals: [], targets });
+  assert.ok(text.includes("Записей о питании пока нет"));
+  assert.ok(!text.includes("NaN"));
+});
+
+test("вес синхронизирован по месяцам: пропуск переносит прошлый замер, не будущий", async () => {
+  const { buildAllTimeText } = await import("../src/lib/periodText");
+  const meals = ["2026-01-10", "2026-02-10", "2026-03-10", "2026-04-10"].map((date, i) =>
+    meal(String(i), date, "08:00", "Завтрак", "Хлеб", 100, 200, 8, 2, 40));
+  const text = buildAllTimeText({ meals, targets, weights: [
+    { date: "2026-04-10", weight: 83 }, { date: "2026-01-01", weight: 80 }, { date: "2026-03-10", weight: 81 },
+  ] });
+  const feb = text.split("Питание за февраль 2026")[1].split("Питание за март 2026")[0];
+  assert.ok(feb.includes("Вес на начало месяца: 80 кг"));
+  assert.ok(feb.includes("Вес на конец месяца: 80 кг (замер 01.01.2026)"));
+  assert.ok(!feb.includes("81 кг"));
+  assert.ok(feb.includes("В этом месяце взвешиваний нет"));
+  const march = text.split("Питание за март 2026")[1].split("Питание за апрель 2026")[0];
+  assert.ok(march.includes("Вес на начало месяца: 80 кг"));
+  assert.ok(march.includes("Вес на конец месяца: 81 кг"));
+  assert.ok(march.includes("Изменение веса по замерам: +1 кг"));
+  assert.ok(text.includes("Вес по всей истории: 80 кг (01.01.2026) → 83 кг (10.04.2026)"));
+});
+
+test("месячный экспорт: все замеры по порядку, без выдуманного веса до первого замера", () => {
+  const text = buildPeriodText({ from: "2026-11-01", to: "2026-11-30", meals: [], targets, weights: [
+    { date: "2026-11-20", weight: 79.5 }, { date: "2026-11-05", weight: 80 }, { date: "2026-12-01", weight: 83 },
+  ] });
+  assert.ok(text.includes("Вес на начало месяца: нет замера на начало месяца"));
+  assert.ok(text.includes("05.11.2026 — 80 кг → 20.11.2026 — 79,5 кг"));
+  assert.ok(text.includes("Вес на конец месяца: 79,5 кг"));
+  assert.ok(text.includes("Изменение веса по замерам: -0,5 кг"));
+  assert.ok(!text.includes("83 кг"));
+});
+
+test("всё время: месяцы только с весом также экспортируются, деления на ноль нет", async () => {
+  const { buildAllTimeText } = await import("../src/lib/periodText");
+  const text = buildAllTimeText({ meals: [], targets, weights: [{ date: "2025-12-01", weight: 80 }] });
+  assert.ok(text.includes("Питание за декабрь 2025"));
+  assert.ok(text.includes("Вес на конец месяца: 80 кг"));
+  assert.ok(!text.includes("NaN"));
+  assert.ok(!text.includes("Infinity"));
+  const none = buildPeriodText({ from: "2026-01-01", to: "2026-01-31", meals: [], targets, weights: [] });
+  assert.ok(none.includes("Вес на конец месяца: нет данных"));
+});
