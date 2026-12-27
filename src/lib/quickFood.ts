@@ -1,0 +1,75 @@
+import type { AppState, MealEntry, Product } from "./types";
+import { editDistance, normalizeText, searchProducts } from "./search";
+
+export type FoodPreparation = "dry" | "cooked" | null;
+export interface QuickFoodLine {
+  text: string;
+  query: string;
+  grams: number;
+  preparation: FoodPreparation;
+  error?: string;
+}
+const cookedWords = new Set(["вар", "варен", "вареный", "вареная", "вареное", "вареные", "варенный", "варенная", "варенное", "варенные", "отварной", "отварная", "отварное", "отварные", "отв", "готовый", "готовая", "готовое", "готовые", "товареный", "товаренный"]);
+const isCooked = (word: string) => cookedWords.has(word) || (/^(вар|отвар|товар|готов)/.test(word) && [...cookedWords].some((known) => editDistance(word, known) <= 1));
+const isDry = (word: string) => /^(сухой|сухая|сухое|сухие|сух|сухом)$/.test(word);
+const aliases: Record<string, string> = { овсянка: "овсяные хлопья", греча: "гречка", макарошки: "макароны" };
+const isDryFamily = (words: string[]) => words.some((word) => /^(горох|рис|гречка|греча|овсянка|овсяные|макароны|макарошки|булгур|киноа|чечевица|фасоль|перловка)$/.test(word));
+
+/** One line = name + amount, grams by default. No silent numbers from product names. */
+export function parseQuickFoodLine(text: string): QuickFoodLine {
+  const base: QuickFoodLine = { text, query: "", grams: 0, preparation: null };
+  const match = text.trim().match(/^(.+?)\s+(\d+(?:[.,]\d+)?)\s*(кг|килограмм(?:а|ов)?|г|гр\.?|грамм(?:а|ов)?)?\s*$/iu);
+  if (!match) return { ...base, error: "Укажи название и вес: рис 100 г" };
+  if (/[-−+]\s*$/.test(match[1])) return { ...base, error: "Укажи положительный вес без знака" };
+  const grams = Number(match[2].replace(",", ".")) * (/^(кг|килограмм)/i.test(match[3] ?? "") ? 1000 : 1);
+  if (!Number.isFinite(grams) || Math.round(grams * 100) <= 0 || grams > 10000) return { ...base, error: "Вес должен быть больше 0 и не больше 10 000 г" };
+  const words = normalizeText(match[1]).split(" ");
+  const cooked = words.some(isCooked);
+  const dry = words.some(isDry);
+  if (cooked && dry) return { ...base, error: "Уточни: сухой или варёный продукт?" };
+  const preparation: FoodPreparation = cooked ? "cooked" : dry || isDryFamily(words) ? "dry" : null;
+  const nameWords = words.filter((word) => !isCooked(word) && !isDry(word));
+  const query = nameWords.map((word) => aliases[word] ?? word).join(" ");
+  if (!query || !/[а-яa-z]/i.test(query)) return { ...base, error: "Не найдено название продукта" };
+  return { text, query, grams: Math.round(grams * 100) / 100, preparation };
+}
+
+/** Split only at newlines/semicolons; a comma can be part of a decimal amount. */
+export function parseQuickFood(text: string): QuickFoodLine[] {
+  return text.split(/[\n;]+/).map((line) => line.trim()).filter(Boolean).map(parseQuickFoodLine);
+}
+
+export function quickFoodCandidates(line: QuickFoodLine, products: Product[]): Product[] {
+  if (line.error) return [];
+  const eligible = products.filter((product) => {
+    const words = normalizeText(product.name).split(" ");
+    const cooked = words.some(isCooked);
+    if (line.preparation === "cooked") return cooked;
+    if (line.preparation === "dry") return !cooked && !words.some((word) => /^(консерв|зелен|зелён|суп|пюре|каша|каши|жарен|тушен)/.test(word));
+    return true;
+  });
+  // Cooked oats/buckwheat may be called porridge, not flakes/grain.
+  const query = line.preparation === "cooked" ? ({ "овсяные хлопья": "овсяная", "гречка": "гречневая" }[line.query] ?? line.query) : line.query;
+  // Do not auto-pick a partial result (e.g. an unrelated food sharing one word).
+  const tokens = query.split(" ");
+  return searchProducts(eligible, query, 50).items.filter((product) => {
+    const words = normalizeText(`${product.name} ${product.brand ?? ""}`).split(" ");
+    return tokens.every((token) => words.some((word) => word === token ||
+      (token.length >= 3 && word.startsWith(token)) || (token.length >= 4 && editDistance(token, word) <= 1)));
+  }).slice(0, 8);
+}
+
+export function quickFoodEntry(product: Product, grams: number, id: string): MealEntry {
+  return { id, productId: product.id, name: product.name, grams,
+    kcal: product.kcal, protein: product.protein, fat: product.fat, carbs: product.carbs };
+}
+
+/** One atomic state update: all confirmed rows added once, only to the selected meal. */
+export function addQuickFoodEntries(state: AppState, mealId: string, entries: MealEntry[]): AppState {
+  if (!state.meals.some((meal) => meal.id === mealId) || !entries.length) return state;
+  const ids = entries.flatMap((entry) => entry.productId ? [entry.productId] : []);
+  return { ...state,
+    meals: state.meals.map((meal) => meal.id === mealId ? { ...meal, entries: [...meal.entries, ...entries] } : meal),
+    recentProductIds: [...new Set([...ids, ...state.recentProductIds])].slice(0, 40),
+  };
+}

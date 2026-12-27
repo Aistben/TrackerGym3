@@ -17,6 +17,9 @@ import { buildAllTimeText, buildPeriodText, monthLabel, monthRange } from "../li
 import { copyText } from "../lib/clipboard";
 import { Btn, Empty, Field, IconBtn, Sheet, noSuggest, numField } from "./ui";
 import { AppIcon, NutritionSummary } from "./Visual";
+import QuickFood from "./QuickFood";
+import { addQuickFoodEntries } from "../lib/quickFood";
+import { APP_VERSION } from "../lib/version";
 import AddFood from "./AddFood";
 
 type EntryAction = { mealId: string; mealTitle: string; entry: MealEntry };
@@ -42,6 +45,7 @@ export default function DayView({
   setDate: (d: string) => void;
 }) {
   const [addTo, setAddTo] = useState<Meal | null>(null);
+  const [quickInput, setQuickInput] = useState<{ mealId?: string; text?: string } | null>(null);
   const [newMeal, setNewMeal] = useState(false);
   const [timePick, setTimePick] = useState<Meal | null>(null);
   const [editEntry, setEditEntry] = useState<EntryAction | null>(null);
@@ -104,6 +108,7 @@ export default function DayView({
   }, [baseTotals, draftPreview]);
   const hasOverlay = !!(
     addTo ||
+    quickInput ||
     newMeal ||
     timePick ||
     editEntry ||
@@ -332,7 +337,7 @@ export default function DayView({
 
   return (
     <div className="diary-view space-y-4 pb-32" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd} onTouchCancel={() => { touchStart.current = null; }}>
-      <header className="page-heading"><div><p className="eyebrow">Nutri · питание</p><h1>Мой дневник</h1></div><span className="quiet-badge">{date === today() ? "Сегодня" : date.split("-").reverse().join(".")}</span></header>
+      <header className="page-heading"><div><p className="eyebrow app-brand"><span className="app-version">v{APP_VERSION}</span><span>Nutri · питание</span></p><h1>Мой дневник</h1></div><span className="quiet-badge">{date === today() ? "Сегодня" : date.split("-").reverse().join(".")}</span></header>
       <div className="mb-2 flex items-center gap-2">
         <IconBtn onClick={() => setDate(shiftDate(date, -1))} title="Предыдущий день" size={40}>
           ‹
@@ -469,6 +474,9 @@ export default function DayView({
             >
               <AppIcon name="plus" size={17} /> Добавить продукт
             </button>
+            <button type="button" className="meal-quick-input" onClick={() => setQuickInput({ mealId: meal.id })}>
+              <AppIcon name="note" size={15} /> Ввести питание текстом
+            </button>
           </div>
         );
       })}
@@ -478,6 +486,14 @@ export default function DayView({
       <Btn variant="soft" className="w-full" onClick={() => setNewMeal(true)}>
         <AppIcon name="plus" size={17} /> Новый приём пищи
       </Btn>
+
+      <Sheet open={quickInput !== null} onClose={() => setQuickInput(null)} title="Питание текстом" full>
+        {quickInput && <QuickFood products={state.products} meals={meals} initialMealId={quickInput.mealId} initialText={quickInput.text}
+          onAdd={(mealId, entries) => {
+            setState((s) => addQuickFoodEntries(s, mealId, entries));
+            notify("Питание добавлено — калории и БЖУ пересчитаны");
+          }} onClose={() => setQuickInput(null)} />}
+      </Sheet>
 
       <Sheet
         open={!!addTo}
@@ -695,6 +711,11 @@ export default function DayView({
               placeholder="Самочувствие, тренировка, планы или любые заметки…"
             />
           </Field>
+          <Btn variant="soft" size="sm" className="w-full" disabled={!dayNote.trim() || !meals.length} onClick={() => {
+            setNotesOpen(false);
+            setQuickInput({ text: dayNote });
+          }}><AppIcon name="note" size={15} /> Распознать как питание</Btn>
+          <p className="text-[11px] leading-relaxed text-mute">Заметка сама не учитывается в питании. Распознай продукты, выбери приём и подтверди добавление.{!meals.length && " Сначала создай приём пищи на этот день."}</p>
           <div className="space-y-2 rounded-xl border border-line bg-panel2/40 p-3">
             <h4 className="text-xs font-semibold">Калькулятор</h4>
             <div className="grid grid-cols-[minmax(0,1fr)_3.5rem_minmax(0,1fr)] items-center gap-2">

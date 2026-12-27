@@ -12,7 +12,7 @@ function validEan13(code: string): boolean {
 }
 
 test("база непустая и без дублей названий у одного бренда", () => {
-  assert.equal(SEED_PRODUCTS.length, 232);
+  assert.equal(SEED_PRODUCTS.length, 234);
   assert.ok(SEED_PRODUCTS.length >= 130, `продуктов в базе: ${SEED_PRODUCTS.length}`);
   const seen = new Set<string>();
   for (const product of SEED_PRODUCTS) {

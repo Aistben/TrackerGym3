@@ -20,3 +20,11 @@ test("перебор и пустой дневник корректно отоб�
   assert.ok(render(0).includes("осталось до нормы"));
   assert.ok(!render(0).includes("NaN"));
 });
+
+test("увеличенное кольцо масштабируется без обрезки, баланс расположен отдельно справа", () => {
+  const html = render(1200);
+  assert.ok(html.includes('class="nutrition-ring"'));
+  assert.ok(html.includes('width="144"'));
+  assert.ok(html.includes('viewBox="0 0 144 144"'));
+  assert.ok(html.includes('class="nutrition-balance"'));
+});

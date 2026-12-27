@@ -21,8 +21,8 @@ export function NutritionSummary({ totals, targets }: { totals: Totals; targets:
   const remaining = targets.calories - totals.kcal;
   return <section className="card nutrition-summary" aria-label="Питание за день">
     <div className="nutrition-overview">
-      <Ring value={totals.kcal} max={targets.calories} label={round(totals.kcal)} sub="ккал съедено" size={96} stroke={7} />
-      <div className="min-w-0">
+      <div className="nutrition-ring"><Ring value={totals.kcal} max={targets.calories} label={round(totals.kcal)} sub="ккал съедено" size={144} stroke={9} /></div>
+      <div className="nutrition-balance">
         <p className="eyebrow">Баланс дня</p>
         <div className={`nutrition-remaining ${remaining < 0 ? "text-warn" : "text-ink"}`}>{round(Math.abs(remaining))}<span> ккал</span></div>
         <p className="text-xs text-mute">{remaining < 0 ? "сверх нормы" : "осталось до нормы"}</p>
