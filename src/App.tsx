@@ -92,10 +92,11 @@ export default function App() {
       )}
 
       <nav
+        aria-label="Основная навигация"
         data-bottom-nav
         className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-violet-300/10 bg-[#191823]/95 shadow-[0_-4px_16px_rgba(8,8,16,0.2)] backdrop-blur-xl"
       >
-        <div className="mx-auto flex max-w-lg gap-2 px-3 py-2">
+        <div className="bottom-nav-inner mx-auto flex max-w-lg gap-2 px-3 py-2">
           {TABS.map((t) => {
             const isActive = tab === t.key;
             const Icon = t.icon;
@@ -103,6 +104,7 @@ export default function App() {
               <button
                 type="button"
                 key={t.key}
+                aria-current={isActive ? "page" : undefined}
                 onClick={() => setTab(t.key)}
                 className={`relative flex flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-2 py-2 text-[11px] transition-all duration-200 active:scale-[0.97] ${
                   isActive
@@ -111,16 +113,14 @@ export default function App() {
                 }`}
               >
                 <span
-                  className={`grid h-8 w-12 place-items-center rounded-xl transition-all duration-200 ${
+                  className={`grid h-7 w-12 place-items-center rounded-xl transition-all duration-200 ${
                     isActive ? "bg-violet-300/10 text-violet-100" : "text-mute/80"
                   }`}
                 >
                   <Icon active={isActive} />
                 </span>
                 <span className={isActive ? "font-semibold text-violet-100" : "font-medium text-mute"}>{t.label}</span>
-                {isActive && (
-                  <span className="absolute top-1.5 size-1 rounded-full bg-violet-200/70" />
-                )}
+
               </button>
             );
           })}

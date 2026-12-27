@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ActivityKey, AppState, Goal, Macros, Profile, Sex, Targets } from "../lib/types";
 import { ACTIVITY, GOALS, MACRO_STEP, goalShiftText, round, stepMacro } from "../lib/nutrition";
 import { emptyState, importState } from "../lib/storage";
+import { AppIcon } from "./Visual";
 import { updateProfile } from "../lib/profile";
 import { copyText } from "../lib/clipboard";
 import { buildMyProductsText, myProducts } from "../lib/productsText";
@@ -98,19 +99,19 @@ export default function ProfileView({
 
   return (
     <div className="profile-view space-y-3 pb-28">
-      <header className="flex items-center justify-between gap-3 px-1 py-1">
+      <header className="page-heading">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Профиль</h1>
+          <p className="eyebrow">Личные настройки</p><h1>Профиль</h1>
           <p className="mt-0.5 text-xs text-mute">Параметры и личная норма</p>
         </div>
         <button type="button" onClick={toggleSettingsLock} aria-pressed={!locked}
           aria-label={locked ? "Разблокировать цель, норму калорий и параметры" : "Заблокировать цель, норму калорий и параметры"}
           className="flex min-h-11 items-center gap-2 rounded-xl border border-line bg-panel2 px-3 text-xs font-medium transition hover:border-acc2/60">
-          <span aria-hidden="true">{locked ? "🔒" : "🔓"}</span>{locked ? "Изменить" : "Готово"}
+          <AppIcon name={locked ? "lock" : "check"} size={16} />{locked ? "Изменить" : "Готово"}
         </button>
       </header>
 
-      <section className="card space-y-3 p-4" aria-labelledby="daily-target-title">
+      <section className="card profile-target space-y-3 p-4" aria-labelledby="daily-target-title">
         <div className="flex items-center justify-between gap-2">
           <h2 id="daily-target-title" className="text-sm font-semibold">Норма на день</h2>
           <span className={`rounded-full px-2.5 py-1 text-[11px] ${manual ? "bg-warn/10 text-warn" : "bg-acc2/10 text-acc2"}`}>
@@ -123,7 +124,7 @@ export default function ProfileView({
         </div>
         <div className="grid grid-cols-3 gap-2">
           {([ ["Белки", macros.protein], ["Жиры", macros.fat], ["Углеводы", macros.carbs] ] as const).map(([label, value]) => (
-            <div key={label} className="rounded-xl bg-panel2/60 px-2 py-2.5 text-center">
+            <div key={label} className="profile-macro rounded-xl bg-panel2/60 px-2 py-2.5 text-center">
               <div className="text-[11px] text-mute">{label}</div>
               <div className="mt-0.5 text-lg font-semibold tabular-nums">{value}<span className="ml-1 text-xs font-normal text-mute">г</span></div>
             </div>
