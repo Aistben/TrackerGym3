@@ -15,7 +15,8 @@ import { calculate, formatCalculatorResult, type CalculatorOperator } from "../l
 import { buildDayRationText } from "../lib/dayText";
 import { buildAllTimeText, buildPeriodText, monthLabel, monthRange } from "../lib/periodText";
 import { copyText } from "../lib/clipboard";
-import { Bar, Btn, Empty, Field, IconBtn, Ring, Sheet, noSuggest, numField } from "./ui";
+import { Btn, Empty, Field, IconBtn, Sheet, noSuggest, numField } from "./ui";
+import { AppIcon, NutritionSummary } from "./Visual";
 import AddFood from "./AddFood";
 
 type EntryAction = { mealId: string; mealTitle: string; entry: MealEntry };
@@ -101,7 +102,6 @@ export default function DayView({
       carbs: baseTotals.carbs + p.carbs * k,
     };
   }, [baseTotals, draftPreview]);
-  const left = Math.max(0, targets.calories - totals.kcal);
   const hasOverlay = !!(
     addTo ||
     newMeal ||
@@ -331,7 +331,8 @@ export default function DayView({
   }
 
   return (
-    <div className="space-y-4 pb-32" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd} onTouchCancel={() => { touchStart.current = null; }}>
+    <div className="diary-view space-y-4 pb-32" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd} onTouchCancel={() => { touchStart.current = null; }}>
+      <header className="page-heading"><div><p className="eyebrow">Nutri · питание</p><h1>Мой дневник</h1></div><span className="quiet-badge">{date === today() ? "Сегодня" : date.split("-").reverse().join(".")}</span></header>
       <div className="mb-2 flex items-center gap-2">
         <IconBtn onClick={() => setDate(shiftDate(date, -1))} title="Предыдущий день" size={40}>
           ‹
@@ -356,35 +357,11 @@ export default function DayView({
         )}
       </div>
 
-      <div className="sticky top-0 z-40 mb-2 pt-1 pb-2">
-      <div
-        className="card flex items-center gap-4 p-4"
-        style={{ background: "linear-gradient(145deg, #30235a, #241a40)" }}
-      >
-        <Ring
-          value={totals.kcal}
-          max={targets.calories}
-          label={round(totals.kcal)}
-          sub={`из ${targets.calories} ккал`}
-        />
-        <div className="min-w-0 flex-1 space-y-3">
-          <div className="text-xs text-mute">
-            {totals.kcal > targets.calories ? (
-              <span className="font-medium text-warn">перебор {round(totals.kcal - targets.calories)} ккал</span>
-            ) : (
-              <>
-                осталось <b className="text-ink">{round(left)}</b> ккал
-              </>
-            )}
-          </div>
-          <MacroLine label="Белки" value={totals.protein} max={targets.protein} color="var(--color-acc2)" />
-          <MacroLine label="Жиры" value={totals.fat} max={targets.fat} color="var(--color-warn)" />
-          <MacroLine label="Углеводы" value={totals.carbs} max={targets.carbs} color="var(--color-acc)" />
-        </div>
-      </div>
+      <div className="diary-summary-sticky sticky top-0 z-30 mb-2 pt-1 pb-2">
+      <NutritionSummary totals={totals} targets={targets} />
 
       {editEntry && (
-        <div className="rise mt-2 rounded-2xl border border-line p-3 shadow-xl shadow-black/40" style={{ background: "#241a40" }} data-no-swipe>
+        <div className="rise mt-2 rounded-2xl border border-line p-3 shadow-xl shadow-black/40" style={{ background: "var(--surface-solid)" }} data-no-swipe>
           <EntryEditor
             action={editEntry}
             onPreview={(grams) => setPreview({ mealId: editEntry.mealId, entryId: editEntry.entry.id, grams })}
@@ -412,7 +389,7 @@ export default function DayView({
           onClick={copyDayRation}
           title="Скопировать рацион за день текстом вместе с нормой БЖУ"
         >
-          <span className="truncate">📋 Скопировать рацион</span>
+          <AppIcon name="copy" size={15} /><span className="truncate">Рацион текстом</span>
         </Btn>
         <Btn
           variant="soft"
@@ -421,7 +398,7 @@ export default function DayView({
           onClick={openNotes}
           title={dayNote.trim() ? "Открыть заметки за день" : "Добавить заметку за день"}
         >
-          📝 Заметки{dayNote.trim() && <span className="size-1.5 rounded-full bg-acc2" />}
+          <AppIcon name="note" size={15} />Заметки{dayNote.trim() && <span className="size-1.5 rounded-full bg-acc2" />}
         </Btn>
       </div>
 
@@ -431,32 +408,17 @@ export default function DayView({
           <div
             key={meal.id}
             data-meal-id={meal.id}
-            className={`card rise overflow-hidden transition ${
+            className={`card meal-card rise overflow-hidden transition ${
               dropTarget === meal.id ? "ring-2 ring-acc2 shadow-[0_0_0_4px_rgb(45_212_191_/_0.18)]" : ""
             }`}
           >
-            <div className="border-b border-line px-3 py-2.5">
-              {meal.title?.trim() && meal.title.trim() !== "Приём" && (
-                <div className="mb-1.5 break-words text-sm leading-snug font-semibold">{meal.title.trim()}</div>
-              )}
-              {/* В одной строке: время, БЖУ, калории и меню справа. */}
-              <div className="flex min-w-0 items-center gap-1.5 text-[10px] leading-snug font-semibold">
-                <button
-                  type="button"
-                  onClick={() => setTimePick(meal)}
-                  title="Выбрать время"
-                  className="shrink-0 rounded-lg bg-acc/12 px-2 py-1.5 font-mono text-xs font-semibold whitespace-nowrap text-acc2 transition hover:bg-acc/20"
-                >
-                  {meal.time}
-                </button>
-                <div className="flex shrink-0 flex-nowrap items-center gap-x-1">
-                  <span className="whitespace-nowrap text-acc2">Б {round(t.protein)}</span>
-                  <span className="whitespace-nowrap text-warn">· Ж {round(t.fat)}</span>
-                  <span className="whitespace-nowrap text-acc">· У {round(t.carbs)}</span>
-                </div>
-                <div className="shrink-0 text-[10px] font-semibold whitespace-nowrap text-ink">
-                  {round(t.kcal)} ккал
-                </div>
+            <div className="meal-heading">
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-semibold leading-snug">{mealTitle(meal.title)}</div>
+                <button type="button" onClick={() => setTimePick(meal)} title="Выбрать время" className="meal-time">{meal.time} <span aria-hidden="true">⌄</span></button>
+              </div>
+              <span className="meal-calories">{round(t.kcal)} <small>ккал</small></span>
+              <div>
                 <IconBtn onClick={() => setMealMenu(meal)} title="Действия с приёмом" size={32} className="ml-auto">
                   <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
                     <circle cx="12" cy="5" r="1.75" />
@@ -495,12 +457,17 @@ export default function DayView({
               {!meal.entries.length && <div className="px-4 py-3 text-xs text-mute">Пока пусто</div>}
             </div>
 
+            <div className="meal-totals" aria-label="Итого за приём">
+              <span className="text-acc2">Б {round(t.protein)} г</span>
+              <span className="text-warn">Ж {round(t.fat)} г</span>
+              <span className="text-acc">У {round(t.carbs)} г</span>
+            </div>
             <button
               type="button"
               onClick={() => setAddTo(meal)}
-              className="w-full border-t border-line py-2.5 text-sm font-semibold text-acc transition hover:bg-acc/5 active:bg-acc/10"
+              className="meal-add"
             >
-              + Добавить продукт
+              <AppIcon name="plus" size={17} /> Добавить продукт
             </button>
           </div>
         );
@@ -509,7 +476,7 @@ export default function DayView({
       {!meals.length && <Empty icon="🍽" text="Добавь первый приём пищи на этот день" />}
 
       <Btn variant="soft" className="w-full" onClick={() => setNewMeal(true)}>
-        + Новый приём пищи
+        <AppIcon name="plus" size={17} /> Новый приём пищи
       </Btn>
 
       <Sheet
@@ -873,20 +840,6 @@ export default function DayView({
   );
 }
 
-function MacroLine({ label, value, max, color }: { label: string; value: number; max: number; color: string }) {
-  return (
-    <div>
-      <div className="mb-1 flex items-center justify-between gap-2 text-[11px]">
-        <span className="shrink-0 text-mute">{label}</span>
-        <span className="shrink-0 whitespace-nowrap">
-          {round(value)} / {max} г
-        </span>
-      </div>
-      <Bar value={value} max={max} color={color} />
-    </div>
-  );
-}
-
 function EntryEditor({
   action,
   onPreview,
@@ -1170,7 +1123,7 @@ function EntryRow({
         style={{
           transform: dx ? `translateX(${dx}px)` : undefined,
           transition: drag.current ? "none" : "transform .18s ease-out",
-          background: "linear-gradient(145deg, rgb(54 39 90), rgb(33 24 57))",
+          background: "var(--surface-solid)",
           touchAction: "pan-y",
         }}
       >
@@ -1392,7 +1345,7 @@ function CenterNotice({ message }: { message: string }) {
         bottom: "calc(5.75rem + var(--safe-bottom))",
       }}
     >
-      <div className="rise flex min-h-14 w-full items-center rounded-2xl border border-acc2/40 bg-panel px-4 py-2 text-left text-[13px] leading-snug font-semibold text-ink shadow-xl shadow-black/15 backdrop-blur-xl">
+      <div role="status" aria-live="polite" className="rise flex min-h-14 w-full items-center rounded-2xl border border-acc2/40 bg-panel px-4 py-2 text-left text-[13px] leading-snug font-semibold text-ink shadow-xl shadow-black/15 backdrop-blur-xl">
         <span className="line-clamp-2">✓ {message}</span>
       </div>
     </div>

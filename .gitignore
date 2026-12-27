@@ -2,3 +2,9 @@ node_modules
 dist
 .DS_Store
 *.local
+
+# Local browser verification scripts and caches
+.cache/
+
+# Generated UI screenshots (available locally, not deployed)
+/previews/

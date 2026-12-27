@@ -63,7 +63,7 @@ export function Sheet({
         <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
       )}
       <div
-        style={solid ? { background: "#241a40" } : undefined}
+        style={solid ? { background: "var(--surface-solid)" } : undefined}
         className={`sheet-in relative w-full overflow-hidden border-line ${solid ? "backdrop-blur-none" : "bg-panel"} shadow-2xl shadow-black/60 ${
           full
             ? "h-[100dvh] max-h-none max-w-lg rounded-none border-0 sm:h-[92vh] sm:max-h-[92vh] sm:rounded-3xl sm:border"
@@ -82,6 +82,7 @@ export function Sheet({
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-3">
           <h3 className="min-w-0 flex-1 truncate text-base font-semibold leading-snug">{title}</h3>
           <button
+            aria-label="Закрыть окно"
             onClick={onClose}
             className={`grid size-8 shrink-0 place-items-center rounded-full bg-panel2 transition active:scale-90 ${closeButtonClassName ?? "text-mute hover:text-ink"}`}
           >
@@ -137,7 +138,7 @@ export function Btn({
   title?: string;
 }) {
   const styles = {
-    primary: "bg-acc text-white shadow-sm shadow-acc/40 hover:brightness-110",
+    primary: "bg-acc text-white shadow-sm shadow-black/15 hover:brightness-110",
     soft: "bg-panel2 text-ink border border-line hover:border-acc2/60 hover:bg-panel2/70",
     ghost: "text-mute hover:text-ink hover:bg-white/10",
     danger: "bg-bad/15 text-bad border border-bad/30 hover:bg-bad/25",
@@ -149,7 +150,7 @@ export function Btn({
       disabled={disabled}
       onClick={onClick}
       title={title}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-xl text-center font-semibold transition active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 ${sizing} ${styles} ${className}`}
+      className={`app-button inline-flex items-center justify-center gap-1.5 rounded-xl text-center font-semibold transition active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 ${sizing} ${styles} ${className}`}
     >
       {children}
     </button>
