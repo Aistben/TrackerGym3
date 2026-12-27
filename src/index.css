@@ -158,3 +158,47 @@ body { font-variant-numeric: tabular-nums; }
 
 .goal-strip { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; padding: .15rem .25rem; font-size: .75rem; }
 .goal-strip > span:last-child { margin-left: auto; font-size: .625rem; }
+
+/* Equal visual weight for consumed calories and the right-hand daily balance. */
+.app-brand { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.app-version { color: var(--color-ink); padding-right: .5rem; border-right: 1px solid var(--color-line); letter-spacing: .04em; }
+.nutrition-overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .8rem; align-items: center; }
+.nutrition-ring { display: flex; justify-content: flex-start; }
+.nutrition-ring > div { width: min(144px, 100%) !important; height: auto !important; aspect-ratio: 1; }
+.nutrition-ring svg { width: 100%; height: 100%; }
+.nutrition-ring .text-2xl { font-size: clamp(1.55rem, 6vw, 2rem); }
+.nutrition-balance { text-align: right; padding-block: .4rem; }
+.nutrition-balance .eyebrow { font-size: clamp(.6rem, 2.3vw, .7rem); }
+.nutrition-remaining { margin-top: .35rem; font-size: clamp(1.55rem, 6vw, 2rem); white-space: nowrap; }
+.nutrition-balance > p { line-height: 1.5; }
+.meal-quick-input { display: flex; justify-content: center; align-items: center; gap: .4rem; width: 100%; min-height: 2.5rem; border-top: 1px solid rgb(221 213 255 / .07); color: var(--color-mute); font-size: .7rem; }
+.meal-quick-input:hover { background: rgb(168 85 247 / .05); color: var(--color-ink); }
+
+/* Four equal navigation targets, including an unbroken Russian library label. */
+.bottom-nav-inner { gap: .25rem; padding-inline: .5rem; }
+.bottom-nav-inner > button { min-width: 0; padding-inline: .125rem; min-height: 3.5rem; }
+.bottom-nav-label { white-space: nowrap; overflow-wrap: normal; font-size: clamp(.5625rem, 2.8vw, .6875rem); line-height: 1.3; }
+.knowledge-intro { background: linear-gradient(130deg, #2d283f, #20212f); }
+.knowledge-reading-note { color: var(--color-mute); font-size: .6875rem; line-height: 1.7; }
+.knowledge-details > summary { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: 1rem; font-size: .875rem; font-weight: 600; cursor: pointer; list-style: none; }
+.knowledge-details > summary::-webkit-details-marker, .knowledge-article > summary::-webkit-details-marker { display: none; }
+.knowledge-details > summary::after { content: '+'; color: var(--color-mute); }
+.knowledge-details[open] > summary::after { content: '−'; }
+.knowledge-details > summary .knowledge-chevron { display: none; }
+.knowledge-details-body { padding: 0 1rem 1rem; }
+.knowledge-article > summary { display: flex; align-items: center; gap: .65rem; padding: 1rem; cursor: pointer; list-style: none; }
+.knowledge-article-number { flex-shrink: 0; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: .65rem; color: #c7b4eb; background: rgb(168 85 247 / .09); font-size: .75rem; }
+.knowledge-chevron { flex-shrink: 0; margin-left: auto; color: var(--color-mute); }
+.knowledge-article[open] > summary .knowledge-chevron { transform: rotate(180deg); }
+.knowledge-article-body { border-top: 1px solid var(--color-line); padding: 1rem; }
+.knowledge-takeaway { padding: .85rem; background: rgb(168 85 247 / .06); border: 1px solid rgb(168 85 247 / .16); border-radius: .85rem; margin-block: 1rem; font-size: .8125rem; line-height: 1.75; }
+.knowledge-section { margin-top: 1.5rem; }
+.knowledge-section h3 { font-size: .9375rem; font-weight: 600; line-height: 1.5; }
+.knowledge-section p { margin-top: .75rem; font-size: .875rem; line-height: 1.85; color: var(--color-mute); }
+.knowledge-limits { margin-top: 1.5rem; padding: .85rem; border-radius: .85rem; border: 1px solid rgb(242 169 60 / .2); background: rgb(242 169 60 / .035); color: var(--color-mute); font-size: .75rem; line-height: 1.75; }
+.knowledge-refs { display: inline-flex; gap: .25rem; font-size: .75rem; }
+.knowledge-refs a { color: #c7b4eb; text-decoration: underline; text-underline-offset: .15rem; }
+.knowledge-original { display: inline-flex; align-items: center; min-height: 2.75rem; font-size: .75rem; line-height: 1.6; color: #c7b4eb; text-decoration: underline; text-underline-offset: .2rem; }
+.knowledge-source { scroll-margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--color-line); }
+.knowledge-example-meal { padding-bottom: .75rem; border-bottom: 1px solid var(--color-line); }
+.knowledge-disclaimer { padding: .25rem .25rem 1rem; color: var(--color-mute); font-size: .6875rem; line-height: 1.8; }

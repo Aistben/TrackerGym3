@@ -1,12 +1,13 @@
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { usePersistentState } from "./lib/storage";
 import { computeTargets, currentWeight, today } from "./lib/nutrition";
 import Onboarding from "./components/Onboarding";
 import DayView from "./components/DayView";
 const Progress = lazy(() => import("./components/Progress"));
+const KnowledgeView = lazy(() => import("./components/KnowledgeView"));
 import ProfileView from "./components/ProfileView";
 
-type Tab = "day" | "progress" | "profile";
+type Tab = "day" | "progress" | "knowledge" | "profile";
 
 function IconDiary({ active }: { active: boolean }) {
   return (
@@ -37,9 +38,17 @@ function IconProfile({ active }: { active: boolean }) {
   );
 }
 
+function IconKnowledge({ active }: { active: boolean }) {
+  return <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth={active ? 2.3 : 1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 5.5C9.5 3.5 6 3 3 4v15c3-1 6.5-.5 9 1.5 2.5-2 6-2.5 9-1.5V4c-3-1-6.5-.5-9 1.5Z" />
+    <path d="M12 5.5v15M6 8h3M6 11h3M15 8h3M15 11h3" />
+  </svg>;
+}
+
 const TABS: { key: Tab; icon: (p: { active: boolean }) => React.ReactElement; label: string }[] = [
   { key: "day", icon: IconDiary, label: "Дневник" },
   { key: "progress", icon: IconProgress, label: "Прогресс" },
+  { key: "knowledge", icon: IconKnowledge, label: "База знаний" },
   { key: "profile", icon: IconProfile, label: "Профиль" },
 ];
 
@@ -47,6 +56,8 @@ export default function App() {
   const [state, setState, storageWarning] = usePersistentState();
   const [tab, setTab] = useState<Tab>("day");
   const [date, setDate] = useState(today());
+  // A long open article must not leave the next screen scrolled past its header.
+  useEffect(() => { window.scrollTo(0, 0); }, [tab]);
 
   const weight = useMemo(() => (state.profile ? currentWeight(state.profile, state.weights) : 0), [state.profile, state.weights]);
 
@@ -87,6 +98,11 @@ export default function App() {
           <Progress state={state} setState={setState} targets={targets} currentWeight={weight} />
         </Suspense>
       )}
+      {tab === "knowledge" && (
+        <Suspense fallback={<p role="status">Загрузка базы знаний…</p>}>
+          <KnowledgeView />
+        </Suspense>
+      )}
       {tab === "profile" && (
         <ProfileView state={state} setState={setState} targets={targets} currentWeight={weight} />
       )}
@@ -119,7 +135,7 @@ export default function App() {
                 >
                   <Icon active={isActive} />
                 </span>
-                <span className={isActive ? "font-semibold text-violet-100" : "font-medium text-mute"}>{t.label}</span>
+                <span className={`bottom-nav-label ${isActive ? "font-semibold text-violet-100" : "font-medium text-mute"}`}>{t.label}</span>
 
               </button>
             );

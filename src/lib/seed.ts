@@ -74,6 +74,10 @@ const SEED: Seed[] = [
   ["Гречневая каша на воде (готовая)", 92, 3.4, 0.9, 17.1],
   ["Рис отварной", 116, 2.2, 0.5, 24.9],
   ["Макароны отварные", 112, 3.4, 0.4, 23.2],
+  // Generic split peas, dry/boiled without salt (USDA reference values, per 100 g).
+  // Appended: existing seed-* and brand-* IDs remain stable.
+  ["Горох колотый (сухой)", 341, 24.55, 1.16, 60.37],
+  ["Горох колотый (варёный)", 118, 8.34, 0.39, 21.1],
 ];
 
 
