@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import type { Meal, MealEntry, Product } from "../lib/types";
-import { parseQuickFood, quickFoodCandidates, quickFoodEntry, type QuickFoodLine } from "../lib/quickFood";
+import { parseQuickFood, parseQuickFoodLine, quickFoodCandidates, quickFoodEntry, type QuickFoodLine } from "../lib/quickFood";
 import { round, sumTotals } from "../lib/nutrition";
 import { uid } from "../lib/storage";
 import { Btn, Field } from "./ui";
@@ -22,6 +22,19 @@ export default function QuickFood({ products, meals, initialMealId, initialText 
   const totals = sumTotals(confirmed);
   const ready = !!rows?.length && rows.length === confirmed.length && meals.some((meal) => meal.id === mealId);
 
+  const invalidRows = (rows ?? []).flatMap((row, index) =>
+    row.line.error || !products.some((p) => p.id === row.selected) ? [index + 1] : []);
+  function replaceRows(next: Resolved[]) {
+    setRows(next);
+    setText(next.map((row) => row.line.text).join("\n"));
+  }
+  function editRow(index: number, value: string) {
+    if (!rows) return;
+    const line = parseQuickFoodLine(value);
+    const candidates = quickFoodCandidates(line, products);
+    replaceRows(rows.map((row, i) => i === index ? { line, candidates,
+      selected: candidates.some((p) => p.id === row.selected) ? row.selected : candidates.length === 1 ? candidates[0].id : "" } : row));
+  }
   function recognize() {
     if (text.length > 10000) { setError("Слишком много текста. Разбей запись на части до 10 000 символов."); return; }
     const parsed = parseQuickFood(text);
@@ -52,7 +65,13 @@ export default function QuickFood({ products, meals, initialMealId, initialText 
         const picked = products.find((p) => p.id === row.selected);
         const t = picked ? sumTotals([quickFoodEntry(picked, row.line.grams, "preview")]) : null;
         return <div key={index} className="rounded-xl border border-line bg-panel2/30 p-3 space-y-2">
-          <p className="text-sm font-medium break-words">{row.line.text}</p>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-mute">Строка {index + 1}</span>
+            <button type="button" className="min-h-10 px-2 text-xs text-mute underline" aria-label={`Удалить строку ${index + 1}`} onClick={() => replaceRows(rows.filter((_, i) => i !== index))}>Удалить</button>
+          </div>
+          <Field label={`Название и вес — строка ${index + 1}`}>
+            <input className="field compact" value={row.line.text} maxLength={10000} onChange={(event) => editRow(index, event.target.value)} />
+          </Field>
           {row.line.error ? <p role="alert" className="text-xs text-warn">{row.line.error}</p> : <>
             <p className="text-[11px] text-mute">{row.line.grams} г{row.line.preparation === "dry" ? " · сухой продукт" : row.line.preparation === "cooked" ? " · варёный / готовый продукт" : ""}</p>
             {!row.candidates.length ? <p className="text-xs text-warn">Подходящий продукт не найден в базе. Уточни название или создай карточку через обычное добавление.</p> :
@@ -68,6 +87,11 @@ export default function QuickFood({ products, meals, initialMealId, initialText 
       })}
       <div className="rounded-xl border border-line p-3 text-sm" aria-live="polite">Итого выбранных: {round(totals.kcal)} ккал · Б {round(totals.protein, 1)} г · Ж {round(totals.fat, 1)} г · У {round(totals.carbs, 1)} г</div>
       <p className="text-[11px] leading-relaxed text-mute">Проверь карточки и граммовки. Счётчики дня изменятся только после подтверждения. До этого текст не считается съеденным.</p>
+      {!ready && <p role="status" className="text-xs leading-relaxed text-warn">
+        {!rows.length ? "Нет продуктов для добавления. Введи текст и распознай продукты снова." : invalidRows.length
+          ? `Добавление пока недоступно. Проверь строки: ${invalidRows.join(", ")}. Исправь название и вес, выбери карточку или удали лишнюю строку.`
+          : "Выбери существующий приём пищи. Если их нет — сначала создай приём."}
+      </p>}
       <Btn className="w-full" disabled={!ready} onClick={() => {
         if (!ready || submitted.current) return;
         submitted.current = true;

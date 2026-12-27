@@ -91,3 +91,42 @@ test("версия интерфейса совпадает с package.json", () 
   assert.equal(APP_VERSION, version);
   assert.match(APP_VERSION, /^\d+\.\d+\.\d+$/);
 });
+
+test("вставленные списки с двоеточиями, тире и маркерами распознаются без потери продукта", () => {
+  for (const [text, query, grams] of [
+    ["Арахис: 30 г", "арахис", 30],
+    ["• Хлеб — 60 г", "хлеб", 60],
+    ["3. Соус: 20 г.", "соус", 20],
+    ["- Арахис – 30", "арахис", 30],
+    ["Хлеб - 60", "хлеб", 60],
+  ] as const) {
+    const line = parseQuickFoodLine(text);
+    assert.ok(!line.error, text);
+    assert.equal(line.query, query);
+    assert.equal(line.grams, grams);
+    assert.ok(quickFoodCandidates(line, SEED_PRODUCTS).length, text);
+  }
+});
+
+test("ошибка строки не выдаёт пример риса за продукт пользователя и не скрывает неверную строку", () => {
+  const rows = parseQuickFood("Арахис:\nАрахис 30\nХлеб 60\nСоус 20");
+  assert.equal(rows.length, 4);
+  assert.ok(rows[0].error);
+  assert.ok(!rows[0].error!.includes("рис"));
+  assert.equal(rows[0].text, "Арахис:");
+  assert.ok(rows.slice(1).every((row) => !row.error));
+  assert.ok(parseQuickFoodLine("Арахис: -30").error);
+  assert.ok(parseQuickFoodLine("Хлеб -60").error);
+});
+
+test("пустые и визуально пустые строки из буфера не создают блокирующий продукт", () => {
+  const expected = parseQuickFood("Арахис 30\nХлеб тостовый 60\nСоус чесночный 20");
+  for (const separator of ["\n\n", "\r\n \t\r\n", "\n\u00a0\n", "\n\u200b\u200c\u200d\u2060\ufeff\n", "\u2028\u2028", "\r\r"]) {
+    const input = ["Арахис 30", "Хлеб тостовый 60", "Соус чесночный 20"].join(separator);
+    const rows = parseQuickFood(input);
+    assert.deepEqual(rows, expected, JSON.stringify(separator));
+    assert.equal(rows.length, 3);
+    assert.ok(rows.every((row) => !row.error));
+  }
+  assert.deepEqual(parseQuickFood("\n\u200b\u2060\ufeff\r\n"), []);
+});
