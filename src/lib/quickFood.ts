@@ -18,8 +18,13 @@ const isDryFamily = (words: string[]) => words.some((word) => /^(горох|ри
 /** One line = name + amount, grams by default. No silent numbers from product names. */
 export function parseQuickFoodLine(text: string): QuickFoodLine {
   const base: QuickFoodLine = { text, query: "", grams: 0, preparation: null };
-  const match = text.trim().match(/^(.+?)\s+(\d+(?:[.,]\d+)?)\s*(кг|килограмм(?:а|ов)?|г|гр\.?|грамм(?:а|ов)?)?\s*$/iu);
-  if (!match) return { ...base, error: "Укажи название и вес: рис 100 г" };
+  // Accept ordinary pasted lists and name/weight separators, not just plain spaces.
+  const input = text.trim().replace(/^(?:[-*•]\s+|\d+[.)]\s+)/u, "")
+    .replace(/\s*[:：]\s*/gu, " ")
+    .replace(/\s+[–—-]\s+(?=\d)/gu, " ")
+    .replace(/[.,]\s*$/u, "");
+  const match = input.match(/^(.+?)\s+(\d+(?:[.,]\d+)?)\s*(кг|килограмм(?:а|ов)?|г|гр\.?|грамм(?:а|ов)?)?\s*$/iu);
+  if (!match) return { ...base, error: "Не удалось прочитать название и вес в этой строке. Укажи вес в граммах после названия." };
   if (/[-−+]\s*$/.test(match[1])) return { ...base, error: "Укажи положительный вес без знака" };
   const grams = Number(match[2].replace(",", ".")) * (/^(кг|килограмм)/i.test(match[3] ?? "") ? 1000 : 1);
   if (!Number.isFinite(grams) || Math.round(grams * 100) <= 0 || grams > 10000) return { ...base, error: "Вес должен быть больше 0 и не больше 10 000 г" };
@@ -34,9 +39,12 @@ export function parseQuickFoodLine(text: string): QuickFoodLine {
   return { text, query, grams: Math.round(grams * 100) / 100, preparation };
 }
 
-/** Split only at newlines/semicolons; a comma can be part of a decimal amount. */
+/** Ignore clipboard formatting controls, including visually empty copied lines.
+ * A comma remains part of a decimal amount, never a product separator.
+ */
 export function parseQuickFood(text: string): QuickFoodLine[] {
-  return text.split(/[\n;]+/).map((line) => line.trim()).filter(Boolean).map(parseQuickFoodLine);
+  return text.replace(/[\u200B-\u200D\u2060\uFEFF]/gu, "")
+    .split(/[\r\n\u2028\u2029;]+/u).map((line) => line.trim()).filter(Boolean).map(parseQuickFoodLine);
 }
 
 export function quickFoodCandidates(line: QuickFoodLine, products: Product[]): Product[] {
