@@ -115,6 +115,9 @@ export function normalizeState(value: unknown): AppState {
     meals: Array.isArray(parsed.meals) ? parsed.meals.filter(validMeal).map((meal) => ({ ...meal, entries: meal.entries.filter(validEntry) })) : [],
     weights,
     notes: normalizeNotes(parsed.notes),
+    quickFoodAliases: record(parsed.quickFoodAliases) ? Object.fromEntries(
+      Object.entries(parsed.quickFoodAliases).filter(([key, value]) => key.length <= 200 && typeof value === "string" && value.length <= 2000).slice(-500),
+    ) as Record<string, string> : {},
     recentProductIds: Array.isArray(parsed.recentProductIds) ? parsed.recentProductIds.filter((id) => typeof id === "string") : [],
     // Корзина: и из localStorage, и из бэкапа берём только корректные позиции,
     // а неразобранное за месяц выбрасываем — чтобы список не пух вечно.

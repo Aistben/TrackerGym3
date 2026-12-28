@@ -18,7 +18,7 @@ import { copyText } from "../lib/clipboard";
 import { Btn, Empty, Field, IconBtn, Sheet, noSuggest, numField } from "./ui";
 import { AppIcon, NutritionSummary } from "./Visual";
 import QuickFood from "./QuickFood";
-import { addQuickFoodEntries } from "../lib/quickFood";
+import { applyQuickFoodPlan } from "../lib/quickFoodHistory";
 import { APP_VERSION } from "../lib/version";
 import AddFood from "./AddFood";
 
@@ -483,14 +483,17 @@ export default function DayView({
 
       {!meals.length && <Empty icon="🍽" text="Добавь первый приём пищи на этот день" />}
 
+      <Btn variant="soft" className="w-full" onClick={() => setQuickInput({})}>
+        <AppIcon name="note" size={17} /> Вставить питание за день
+      </Btn>
       <Btn variant="soft" className="w-full" onClick={() => setNewMeal(true)}>
         <AppIcon name="plus" size={17} /> Новый приём пищи
       </Btn>
 
       <Sheet open={quickInput !== null} onClose={() => setQuickInput(null)} title="Питание текстом" full>
-        {quickInput && <QuickFood products={state.products} meals={meals} initialMealId={quickInput.mealId} initialText={quickInput.text}
-          onAdd={(mealId, entries) => {
-            setState((s) => addQuickFoodEntries(s, mealId, entries));
+        {quickInput && <QuickFood products={state.products} meals={meals} history={state.meals} date={date} recentIds={state.recentProductIds} aliases={state.quickFoodAliases ?? {}} initialMealId={quickInput.mealId} initialText={quickInput.text}
+          onAdd={(allocations, aliases) => {
+            setState((s) => applyQuickFoodPlan(s, date, allocations, aliases, uid));
             notify("Питание добавлено — калории и БЖУ пересчитаны");
           }} onClose={() => setQuickInput(null)} />}
       </Sheet>

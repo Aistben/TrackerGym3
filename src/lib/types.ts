@@ -108,6 +108,8 @@ export interface BasketItem {
 }
 
 export interface AppState {
+  /** Confirmed personal names in text food entry, keyed by query and preparation. */
+  quickFoodAliases?: Record<string, string>;
   profile: Profile | null;
   products: Product[];
   meals: Meal[];
