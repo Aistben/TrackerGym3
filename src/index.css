@@ -15,7 +15,9 @@
 html, body, #root { min-height: 100%; }
 /* Фон под документом: если WebView (например, приложение с домашнего экрана на
    iPhone) оставит под вьюпортом полоску, она будет цвета приложения, а не белой. */
-html { background-color: #14141f; }
+/* Ask the browser for dark native chrome/controls. Android still owns its
+   navigation-bar divider; CSS cannot force that system separator to disappear. */
+html { color-scheme: dark; background-color: #14141f; }
 body {
   margin: 0;
   background-color: #14141f;

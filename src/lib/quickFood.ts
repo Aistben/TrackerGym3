@@ -13,7 +13,7 @@ const cookedWords = new Set(["вар", "варен", "вареный", "варе
 const isCooked = (word: string) => cookedWords.has(word) || (/^(вар|отвар|товар|готов)/.test(word) && [...cookedWords].some((known) => editDistance(word, known) <= 1));
 const isDry = (word: string) => /^(сухой|сухая|сухое|сухие|сух|сухом)$/.test(word);
 const aliases: Record<string, string> = { овсянка: "овсяные хлопья", греча: "гречка", макарошки: "макароны" };
-const isDryFamily = (words: string[]) => words.some((word) => /^(горох|рис|гречка|греча|овсянка|овсяные|макароны|макарошки|булгур|киноа|чечевица|фасоль|перловка)$/.test(word));
+const isDryFamily = (words: string[]) => words.some((word) => /^(горох|рис|гречка|греча|овсянка|овсяные|геркулес|макароны|макарошки|булгур|киноа|чечевица|фасоль|перловка)$/.test(word));
 
 /** One line = name + amount, grams by default. No silent numbers from product names. */
 export function parseQuickFoodLine(text: string): QuickFoodLine {
@@ -23,8 +23,12 @@ export function parseQuickFoodLine(text: string): QuickFoodLine {
     .replace(/\s*[:：]\s*/gu, " ")
     .replace(/\s+[–—-]\s+(?=\d)/gu, " ")
     .replace(/[.,]\s*$/u, "");
-  const match = input.match(/^(.+?)\s+(\d+(?:[.,]\d+)?)\s*(кг|килограмм(?:а|ов)?|г|гр\.?|грамм(?:а|ов)?)?\s*$/iu);
-  if (!match) return { ...base, error: "Не удалось прочитать название и вес в этой строке. Укажи вес в граммах после названия." };
+  let match = input.match(/^(.+?)\s+(\d+(?:[.,]\d+)?)\s*(кг|килограмм(?:а|ов)?|г|гр\.?|грамм(?:а|ов)?)?\s*$/iu);
+  if (!match) {
+    const leading = input.match(/^(\d+(?:[.,]\d+)?)\s*(кг|килограмм(?:а|ов)?|г|гр\.?|грамм(?:а|ов)?)?\s+(.+)$/iu);
+    if (leading) match = [leading[0], leading[3], leading[1], leading[2]] as RegExpMatchArray;
+  }
+  if (!match) return { ...base, error: "Не удалось прочитать название и вес в этой строке. Укажи вес в граммах до или после названия." };
   if (/[-−+]\s*$/.test(match[1])) return { ...base, error: "Укажи положительный вес без знака" };
   const grams = Number(match[2].replace(",", ".")) * (/^(кг|килограмм)/i.test(match[3] ?? "") ? 1000 : 1);
   if (!Number.isFinite(grams) || Math.round(grams * 100) <= 0 || grams > 10000) return { ...base, error: "Вес должен быть больше 0 и не больше 10 000 г" };
@@ -39,12 +43,19 @@ export function parseQuickFoodLine(text: string): QuickFoodLine {
   return { text, query, grams: Math.round(grams * 100) / 100, preparation };
 }
 
+/** Only whole weekday headings; never drop a food line that merely contains one. */
+export function isWeekdayHeading(text: string): boolean {
+  const words = normalizeText(text).split(" ");
+  const days = new Set(["пн", "вт", "ср", "чт", "пт", "сб", "вс", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"]);
+  return words.length > 0 && words.every((word) => days.has(word));
+}
+
 /** Ignore clipboard formatting controls, including visually empty copied lines.
  * A comma remains part of a decimal amount, never a product separator.
  */
 export function parseQuickFood(text: string): QuickFoodLine[] {
   return text.replace(/[\u200B-\u200D\u2060\uFEFF]/gu, "")
-    .split(/[\r\n\u2028\u2029;]+/u).map((line) => line.trim()).filter(Boolean).map(parseQuickFoodLine);
+    .split(/[\r\n\u2028\u2029;]+/u).map((line) => line.trim()).filter((line) => line && !isWeekdayHeading(line)).map(parseQuickFoodLine);
 }
 
 export function quickFoodCandidates(line: QuickFoodLine, products: Product[]): Product[] {
@@ -60,11 +71,11 @@ export function quickFoodCandidates(line: QuickFoodLine, products: Product[]): P
   const query = line.preparation === "cooked" ? ({ "овсяные хлопья": "овсяная", "гречка": "гречневая" }[line.query] ?? line.query) : line.query;
   // Do not auto-pick a partial result (e.g. an unrelated food sharing one word).
   const tokens = query.split(" ");
-  return searchProducts(eligible, query, 50).items.filter((product) => {
+  return searchProducts(eligible, query, eligible.length).items.filter((product) => {
     const words = normalizeText(`${product.name} ${product.brand ?? ""}`).split(" ");
     return tokens.every((token) => words.some((word) => word === token ||
       (token.length >= 3 && word.startsWith(token)) || (token.length >= 4 && editDistance(token, word) <= 1)));
-  }).slice(0, 8);
+  });
 }
 
 export function quickFoodEntry(product: Product, grams: number, id: string): MealEntry {
