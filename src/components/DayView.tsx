@@ -337,7 +337,7 @@ export default function DayView({
 
   return (
     <div className="diary-view space-y-4 pb-32" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd} onTouchCancel={() => { touchStart.current = null; }}>
-      <header className="page-heading"><div><p className="eyebrow app-brand"><span className="app-version">v{APP_VERSION}</span><span>Nutri · питание</span></p><h1>Мой дневник</h1></div><span className="quiet-badge">{date === today() ? "Сегодня" : date.split("-").reverse().join(".")}</span></header>
+      <header className="page-heading"><div><p className="eyebrow app-brand"><span className="app-version">v{APP_VERSION}</span><span>Nutri · питание</span></p><h1>Мой дневник</h1></div></header>
       <div className="mb-2 flex items-center gap-2">
         <IconBtn onClick={() => setDate(shiftDate(date, -1))} title="Предыдущий день" size={40}>
           ‹
@@ -355,11 +355,6 @@ export default function DayView({
         <IconBtn onClick={() => setDate(shiftDate(date, 1))} title="Следующий день" size={40}>
           ›
         </IconBtn>
-        {date !== today() && (
-          <Btn variant="soft" size="sm" className="shrink-0" onClick={() => setDate(today())}>
-            сегодня
-          </Btn>
-        )}
       </div>
 
       <div className="diary-summary-sticky sticky top-0 z-30 mb-2 pt-1 pb-2">
@@ -385,26 +380,11 @@ export default function DayView({
       )}
       </div>
 
-      {/* Рацион можно скопировать, а заметки хранятся отдельно для каждого дня. */}
-      <div className="flex gap-2" data-no-swipe>
-        <Btn
-          variant="soft"
-          size="sm"
-          className="min-w-0 flex-1"
-          onClick={copyDayRation}
-          title="Скопировать рацион за день текстом вместе с нормой БЖУ"
-        >
-          <AppIcon name="copy" size={15} /><span className="truncate">Рацион текстом</span>
-        </Btn>
-        <Btn
-          variant="soft"
-          size="sm"
-          className="shrink-0"
-          onClick={openNotes}
-          title={dayNote.trim() ? "Открыть заметки за день" : "Добавить заметку за день"}
-        >
-          <AppIcon name="note" size={15} />Заметки{dayNote.trim() && <span className="size-1.5 rounded-full bg-acc2" />}
-        </Btn>
+      <div className="diary-notes-row" data-no-swipe>
+        <button type="button" className="diary-notes" onClick={openNotes} title={dayNote.trim() ? "Открыть заметки за день" : "Добавить заметку за день"}>
+          <AppIcon name="note" size={16} /> Заметки дня
+          {dayNote.trim() && <span className="size-1.5 rounded-full bg-acc2" aria-label="Есть заметка" />}
+        </button>
       </div>
 
       {visibleMeals.map((meal) => {
@@ -420,17 +400,16 @@ export default function DayView({
             <div className="meal-heading">
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-semibold leading-snug">{mealTitle(meal.title)}</div>
-                <button type="button" onClick={() => setTimePick(meal)} title="Выбрать время" className="meal-time">{meal.time} <span aria-hidden="true">⌄</span></button>
+                <button type="button" onClick={() => setTimePick(meal)} title="Выбрать время" className="meal-time" aria-label={`Изменить время приёма ${meal.time}`}>{meal.time}</button>
               </div>
-              <span className="meal-calories">{round(t.kcal)} <small>ккал</small></span>
               <div>
-                <IconBtn onClick={() => setMealMenu(meal)} title="Действия с приёмом" size={32} className="ml-auto">
+                <button type="button" onClick={() => setMealMenu(meal)} title="Действия с приёмом" aria-label={`Действия с приёмом ${meal.time}`} className="meal-menu">
                   <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
                     <circle cx="12" cy="5" r="1.75" />
                     <circle cx="12" cy="12" r="1.75" />
                     <circle cx="12" cy="19" r="1.75" />
                   </svg>
-                </IconBtn>
+                </button>
               </div>
             </div>
 
@@ -463,9 +442,10 @@ export default function DayView({
             </div>
 
             <div className="meal-totals" aria-label="Итого за приём">
-              <span className="text-acc2">Б {round(t.protein)} г</span>
-              <span className="text-warn">Ж {round(t.fat)} г</span>
-              <span className="text-acc">У {round(t.carbs)} г</span>
+              <span><strong>{round(t.kcal)}</strong><small>ккал</small></span>
+              <span className="text-acc2"><strong>{round(t.protein)} г</strong><small>Белки</small></span>
+              <span className="text-warn"><strong>{round(t.fat)} г</strong><small>Жиры</small></span>
+              <span className="text-acc"><strong>{round(t.carbs)} г</strong><small>Углеводы</small></span>
             </div>
             <button
               type="button"
@@ -474,21 +454,20 @@ export default function DayView({
             >
               <AppIcon name="plus" size={17} /> Добавить продукт
             </button>
-            <button type="button" className="meal-quick-input" onClick={() => setQuickInput({ mealId: meal.id })}>
-              <AppIcon name="note" size={15} /> Ввести питание текстом
-            </button>
           </div>
         );
       })}
 
       {!meals.length && <Empty icon="🍽" text="Добавь первый приём пищи на этот день" />}
 
-      <Btn variant="soft" className="w-full" onClick={() => setQuickInput({})}>
-        <AppIcon name="note" size={17} /> Вставить питание за день
-      </Btn>
-      <Btn variant="soft" className="w-full" onClick={() => setNewMeal(true)}>
-        <AppIcon name="plus" size={17} /> Новый приём пищи
-      </Btn>
+      <div className="card diary-actions" role="group" aria-label="Добавить питание" data-no-swipe>
+        <button type="button" onClick={() => setQuickInput({})}>
+          <AppIcon name="note" size={18} /><span>Вставить питание<br />за день</span>
+        </button>
+        <button type="button" onClick={() => setNewMeal(true)}>
+          <AppIcon name="plus" size={18} /><span>Новый приём<br />пищи</span>
+        </button>
+      </div>
 
       <Sheet open={quickInput !== null} onClose={() => setQuickInput(null)} title="Питание текстом" full>
         {quickInput && <QuickFood products={state.products} meals={meals} history={state.meals} date={date} recentIds={state.recentProductIds} aliases={state.quickFoodAliases ?? {}} initialMealId={quickInput.mealId} initialText={quickInput.text}
@@ -707,18 +686,21 @@ export default function DayView({
         <div className="space-y-3">
           <Field label="Запись за этот день">
             <textarea
-              className="field min-h-36 resize-y"
+              className="field min-h-36"
               rows={6}
               value={dayNote}
               onChange={(event) => updateDayNote(event.target.value)}
               placeholder="Самочувствие, тренировка, планы или любые заметки…"
             />
           </Field>
-          <Btn variant="soft" size="sm" className="w-full" disabled={!dayNote.trim() || !meals.length} onClick={() => {
+          <Btn variant="soft" size="sm" className="w-full" disabled={!dayNote.trim()} onClick={() => {
             setNotesOpen(false);
             setQuickInput({ text: dayNote });
           }}><AppIcon name="note" size={15} /> Распознать как питание</Btn>
-          <p className="text-[11px] leading-relaxed text-mute">Заметка сама не учитывается в питании. Распознай продукты, выбери приём и подтверди добавление.{!meals.length && " Сначала создай приём пищи на этот день."}</p>
+          <Btn variant="soft" size="sm" className="w-full" onClick={copyDayRation}>
+            <AppIcon name="copy" size={15} /> Скопировать рацион дня
+          </Btn>
+          <p className="text-[11px] leading-relaxed text-mute">Заметка сама не учитывается в питании. Распознай продукты, выбери приём и подтверди добавление.</p>
           <div className="space-y-2 rounded-xl border border-line bg-panel2/40 p-3">
             <h4 className="text-xs font-semibold">Калькулятор</h4>
             <div className="grid grid-cols-[minmax(0,1fr)_3.5rem_minmax(0,1fr)] items-center gap-2">
@@ -1289,6 +1271,7 @@ function CalendarView({
         <div className="text-center font-semibold capitalize">{monthLabelText}</div>
         <IconBtn onClick={() => moveMonth(1)} title="Следующий месяц" size={36}>›</IconBtn>
       </div>
+      <Btn variant="soft" size="sm" className="w-full" onClick={() => onSelect(today())}>Перейти к сегодняшнему дню</Btn>
       <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-mute">
         {["пн", "вт", "ср", "чт", "пт", "сб", "вс"].map((day) => <div key={day}>{day}</div>)}
       </div>

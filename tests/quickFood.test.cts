@@ -130,3 +130,35 @@ test("пустые и визуально пустые строки из буфе
   }
   assert.deepEqual(parseQuickFood("\n\u200b\u2060\ufeff\r\n"), []);
 });
+
+test("заголовки утро/вечер и названия приёмов не становятся ошибочными продуктами", () => {
+  for (const heading of ["Утро", "Вечер:", "Днём", "Завтрак", "Второй завтрак", "Обед", "Ужин", "Перекус", "Полдник", "Перед сном", "После тренировки", "**Утро**", "1. Вечер", "Завтрак (08:30)", "Вечер — 19:00"]) {
+    const rows = parseQuickFood(`${heading}\nРис 100\nГорох вар 200`);
+    assert.equal(rows.length, 2, heading);
+    assert.ok(rows.every((row) => !row.error), heading);
+    assert.equal(rows[0].preparation, "dry");
+    assert.equal(rows[1].preparation, "cooked");
+  }
+});
+
+test("пустые маркеры и невидимые форматирующие символы между продуктами пропускаются", () => {
+  const rows = parseQuickFood("Утро\n\n\t\n•\n-\n——\n*\n\u00ad\n\u200e\u200f\u2063\n\u034f\u115f\ufe0f\n\u2800\n\u3164\nРис 100\nВечер\nГорох 200");
+  assert.equal(rows.length, 2);
+  assert.ok(rows.every((row) => !row.error));
+  assert.equal(parseQuickFood("Утро\n\nВечер\n•\n\u200e").length, 0);
+});
+
+test("названия продуктов со словами утро/вечер и ошибки не скрываются как заголовки", () => {
+  for (const text of ["Йогурт Доброе утро 150", "Хлеб Вечер 50", "Утро 100", "Рис", "Филе -200", "непонятная строка", "100"]) {
+    const rows = parseQuickFood(text);
+    assert.equal(rows.length, 1, text);
+    assert.equal(rows[0].text, text);
+  }
+});
+
+test("пустые пункты нумерованного списка, время и комбинированные заголовки не блокируют вставку", () => {
+  const rows = parseQuickFood("Пн / Утро\n1.\n2) •\n08:30\nРис 100\n1)Вечер\n— 19:00 —\nГорох 200");
+  assert.equal(rows.length, 2);
+  assert.ok(rows.every((row) => !row.error));
+  assert.ok(parseQuickFood("100")[0].error);
+});

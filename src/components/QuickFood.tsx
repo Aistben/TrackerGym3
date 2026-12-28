@@ -59,7 +59,7 @@ export default function QuickFood({ products: database, meals, history, date, re
     }));
   }
   return <div className="space-y-3" data-no-swipe>
-    <p className="text-xs leading-relaxed text-mute">Один продукт на строку: «филе 200» или «200 филе». Пустые строки и отдельные заголовки дней недели пропускаются. Без единиц — граммы. Крупы и бобовые без уточнения считаются сухими; «вар», «варёный», «отварной» — готовыми.</p>
+    <p className="text-xs leading-relaxed text-mute">Один продукт на строку: «филе 200» или «200 филе». Пустые строки, маркеры и отдельные заголовки дней и приёмов («пн», «утро», «вечер») пропускаются. Без единиц — граммы. Крупы и бобовые без уточнения считаются сухими; «вар», «варёный», «отварной» — готовыми.</p>
     <Field label="Питание текстом">
       <textarea className="field min-h-28" rows={4} maxLength={10001} value={text}
         placeholder={"Горох 400\nРис вар 200\nТворог 5% 150"}
