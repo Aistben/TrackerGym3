@@ -40,6 +40,10 @@ img, svg, video, canvas { max-width: 100%; }
 input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 ::-webkit-scrollbar { width: 7px; height: 7px; }
 ::-webkit-scrollbar-thumb { background: #5a4689; border-radius: 99px; }
+::-webkit-scrollbar-track { background: transparent; }
+/* Native corners/resizers can otherwise stay white in dark text fields. */
+::-webkit-scrollbar-corner, ::-webkit-resizer { background: transparent; }
+textarea.field { resize: none; }
 
 @utility card {
   background: linear-gradient(145deg, rgb(37 36 51 / .98), rgb(29 29 41 / .98));
@@ -52,7 +56,8 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   width: 100%; background: rgb(19 19 30 / .70); border: 1px solid var(--color-line); border-radius: .9rem;
   padding: .75rem .9rem; outline: none; transition: border-color .15s, box-shadow .15s, background .15s;
 }
-.field:focus { background: rgb(19 19 30 / .9); border-color: var(--color-acc2); box-shadow: 0 0 0 3px rgb(45 212 191 / .18); }
+.field:focus { background: rgb(19 19 30 / .9); border-color: rgb(172 154 205 / .5); box-shadow: 0 0 0 2px rgb(172 154 205 / .08); }
+.field:focus-visible { outline: 1px solid rgb(172 154 205 / .4); outline-offset: 2px; }
 .field::placeholder { color: rgb(176 162 207 / .65); }
 /* Компактный вариант поля — для мобильных форм продукта / порции */
 .field.compact { padding: .55rem .75rem; font-size: .9rem; border-radius: .7rem; }
@@ -128,10 +133,13 @@ body { font-variant-numeric: tabular-nums; }
 .macro-dot { width: .3rem; height: .3rem; flex-shrink: 0; border-radius: 50%; background: var(--macro-color); }
 .nutrition-macro .bg-line { background: rgb(255 255 255 / .075); }
 .meal-heading { display: flex; align-items: center; gap: .6rem; padding: .85rem .85rem .65rem; border-bottom: 1px solid rgb(221 213 255 / .07); }
-.meal-time { margin-top: .25rem; color: var(--color-mute); font-size: .7rem; padding: .15rem .35rem .15rem 0; }
-.meal-calories { flex-shrink: 0; font-weight: 600; font-size: 1rem; white-space: nowrap; }
-.meal-calories small { font-size: .625rem; font-weight: 400; color: var(--color-mute); }
-.meal-totals { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .85rem; padding: .6rem .9rem; font-size: .625rem; border-top: 1px solid rgb(221 213 255 / .07); }
+.meal-time { display: inline-flex; align-items: center; min-height: 2.75rem; margin-top: .125rem; color: var(--color-mute); font-size: .9375rem; font-weight: 500; line-height: 1.4; padding: .25rem .5rem .25rem 0; font-variant-numeric: tabular-nums; }
+.meal-menu { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 0; border-radius: .65rem; background: transparent; color: var(--color-mute); transition: background .15s, color .15s; }
+.meal-menu:hover { background: rgb(221 213 255 / .06); color: var(--color-ink); }
+.meal-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem; padding: .75rem .5rem; text-align: center; border-top: 1px solid rgb(221 213 255 / .07); }
+.meal-totals > span { display: flex; flex-direction: column; align-items: center; gap: .2rem; }
+.meal-totals strong { font-size: .8125rem; font-weight: 600; line-height: 1.4; }
+.meal-totals small { font-size: .625rem; font-weight: 400; line-height: 1.4; }
 .meal-add { display: flex; align-items: center; justify-content: center; gap: .35rem; width: 100%; min-height: 2.75rem; border: 0; border-top: 1px solid rgb(221 213 255 / .07); background: rgb(168 85 247 / .045); color: #c7b4eb; font-size: .75rem; font-weight: 600; transition: background .15s; }
 .meal-add:hover { background: rgb(168 85 247 / .1); }
 .weight-hero { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; padding: 1.1rem; background: linear-gradient(130deg, #2d283f, #20212f); }
@@ -173,8 +181,7 @@ body { font-variant-numeric: tabular-nums; }
 .nutrition-balance .eyebrow { font-size: clamp(.6rem, 2.3vw, .7rem); }
 .nutrition-remaining { margin-top: .35rem; font-size: clamp(1.55rem, 6vw, 2rem); white-space: nowrap; }
 .nutrition-balance > p { line-height: 1.5; }
-.meal-quick-input { display: flex; justify-content: center; align-items: center; gap: .4rem; width: 100%; min-height: 2.5rem; border-top: 1px solid rgb(221 213 255 / .07); color: var(--color-mute); font-size: .7rem; }
-.meal-quick-input:hover { background: rgb(168 85 247 / .05); color: var(--color-ink); }
+
 
 /* Four equal navigation targets, including an unbroken Russian library label. */
 .bottom-nav-inner { gap: .25rem; padding-inline: .5rem; }
@@ -204,3 +211,13 @@ body { font-variant-numeric: tabular-nums; }
 .knowledge-source { scroll-margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--color-line); }
 .knowledge-example-meal { padding-bottom: .75rem; border-bottom: 1px solid var(--color-line); }
 .knowledge-disclaimer { padding: .25rem .25rem 1rem; color: var(--color-mute); font-size: .6875rem; line-height: 1.8; }
+
+/* One compact notes control and one shared 50/50 daily action panel. */
+.diary-notes-row { display: flex; justify-content: flex-end; }
+.diary-notes { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .5rem .8rem; border: 1px solid rgb(221 213 255 / .08); border-radius: .85rem; background: rgb(221 213 255 / .025); color: var(--color-mute); font-size: .75rem; }
+.diary-notes:hover { color: var(--color-ink); background: rgb(221 213 255 / .06); }
+.diary-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: hidden; }
+.diary-actions > button { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 4rem; padding: .65rem .5rem; font-size: .75rem; font-weight: 600; line-height: 1.5; color: #d0c4e7; }
+.diary-actions > button + button { border-left: 1px solid rgb(221 213 255 / .12); }
+.diary-actions > button:hover { background: rgb(168 85 247 / .06); }
+.diary-actions svg { flex-shrink: 0; }

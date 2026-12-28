@@ -50,12 +50,29 @@ export function isWeekdayHeading(text: string): boolean {
   return words.length > 0 && words.every((word) => days.has(word));
 }
 
-/** Ignore clipboard formatting controls, including visually empty copied lines.
+/** Whole pasted headings only: never ignore a product just for containing a
+ * time-of-day word, and never interpret an arbitrary missing weight as a heading.
+ */
+export function isQuickFoodHeading(text: string): boolean {
+  const heading = text.trim().replace(/^(?:[-*•]\s+|\d+[.)]\s*)/u, "")
+    .replace(/\b\d{1,2}[:.]\d{2}\b/gu, " ");
+  const normalized = normalizeText(heading);
+  if (isWeekdayHeading(heading)) return true;
+  if (/^[^\p{L}\p{N}]*([01]?\d|2[0-3])[:.][0-5]\d[^\p{L}\p{N}]*$/u.test(text.trim())) return true;
+  const labels = new Set(["пн", "вт", "ср", "чт", "пт", "сб", "вс", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье", "утро", "вечер", "день", "ночь", "завтрак", "обед", "ужин", "полдник", "перекус"]);
+  if (normalized && normalized.split(" ").every((word) => labels.has(word))) return true;
+  return /^(утро|утром|день|днем|вечер|вечером|ночь|ночью|завтрак|второй завтрак|обед|полдник|ужин|второй ужин|перекус|перед сном|до тренировки|после тренировки)$/.test(normalized);
+}
+
+/** Ignore formatting controls, empty list bullets and whole meal/day headings.
  * A comma remains part of a decimal amount, never a product separator.
  */
 export function parseQuickFood(text: string): QuickFoodLine[] {
-  return text.replace(/[\u200B-\u200D\u2060\uFEFF]/gu, "")
-    .split(/[\r\n\u2028\u2029;]+/u).map((line) => line.trim()).filter((line) => line && !isWeekdayHeading(line)).map(parseQuickFoodLine);
+  return text.replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, "")
+    .split(/[\r\n\u2028\u2029;]+/u)
+    .map((line) => line.replace(/[\u2800\u3164]/gu, " ").trim())
+    .filter((line) => line && !/^(?:\d+[.)]\s*)?[-–—_=*•·‣▪▫●○◦\s\uFE0F]*$/u.test(line) && !isQuickFoodHeading(line))
+    .map(parseQuickFoodLine);
 }
 
 export function quickFoodCandidates(line: QuickFoodLine, products: Product[]): Product[] {
