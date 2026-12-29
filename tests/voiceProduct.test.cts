@@ -43,7 +43,7 @@ test("значения на порцию или иную массу не поп�
 
 test("повторённое поле использует последнюю явно распознанную величину", () => {
   assert.equal(parseVoiceProduct("Жиры 5. Жиры 2,5").patch.fat, "2.5");
-  assert.equal(parseVoiceProduct("Жиры 5. Жиры непонятно").patch.fat, undefined);
+  assert.equal(parseVoiceProduct("Жиры 5. Жиры непонятно").patch.fat, "5");
 });
 
 test("компактный голосовой ввод без отдельного экрана и лишних действий", () => {
@@ -116,14 +116,14 @@ test("все перестановки показателей сохраняют 
   }
 });
 
-test("исправление промежуточных чисел обновляет те же поля и убирает отменённые значения", () => {
+test("исправление числа обновляет поле, исчезновение фрагмента не очищает ячейку", () => {
   const first = { name: "Печенье", fat: "25" };
   const current = mergeVoicePatch(baseline, baseline, {}, first);
   assert.equal(current.fat, "25");
   const corrected = mergeVoicePatch(current, baseline, first, { name: "Печенье", fat: "2.5" });
   assert.equal(corrected.fat, "2.5"); assert.equal(corrected.brand, "Бренд");
   const removed = mergeVoicePatch(corrected, baseline, { name: "Печенье", fat: "2.5" }, { name: "Печенье" });
-  assert.equal(removed.fat, baseline.fat);
+  assert.equal(removed.fat, "2.5");
   assert.equal(mergeVoicePatch({ ...corrected, fat: "7" }, baseline, { fat: "2.5" }, {}).fat, "7");
 });
 
@@ -141,4 +141,31 @@ test("пустое событие распознавания не считает
     assert.equal(result.hasInterim, false);
   }
   assert.equal(readVoiceResults("", [{ isFinal: false, 0: { transcript: "Майонез" } }]).hasWords, true);
+});
+
+
+test("последовательные команды и пересмотр фраз не стирают соседние поля", () => {
+  let draft = { name: "", kcal: "", protein: "", fat: "", carbs: "" };
+  const initial = { ...draft };
+  let previous = {};
+  for (const text of [
+    "Шоколад", "Шоколад калории 320", "Шоколад калории 320 белки 5",
+    "Шоколад калории 320 белки 5 жиры 10",
+    "Шоколад калории 320 белки 5 жиры углеводы",
+    "Шоколад калории 320 белки 5 жиры углеводы 10",
+    "Пять белки 5", "Калории 20", "Жиры", "Жиры 12",
+  ]) {
+    const patch = parseVoiceProduct(text).patch;
+    draft = mergeVoicePatch(draft, initial, previous, patch);
+    previous = { ...previous, ...patch };
+  }
+  assert.deepEqual(draft, { name: "Шоколад", kcal: "20", protein: "5", fat: "12", carbs: "10" });
+});
+
+test("распознанные жоры и жары работают как команда жиров, не как название", () => {
+  for (const label of ["жиры", "жиров", "жоры", "жары"]) {
+    assert.deepEqual(parseVoiceProduct(`Шоколад калории 320 белки 5 ${label} 10 углеводы 50`).patch,
+      { name: "Шоколад", kcal: "320", protein: "5", fat: "10", carbs: "50" });
+  }
+  assert.deepEqual(parseVoiceProduct("Пять белки 5").patch, { protein: "5" });
 });

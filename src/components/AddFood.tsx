@@ -60,7 +60,7 @@ export default function AddFood({
   const lastVoicePatch = useRef<VoiceProductPatch>({});
   const draftRef = useRef(draft); draftRef.current = draft;
   function applyVoicePatch(patch: VoiceProductPatch) {
-    const previous = lastVoicePatch.current; lastVoicePatch.current = patch;
+    const previous = lastVoicePatch.current; lastVoicePatch.current = { ...previous, ...patch };
     const baseline = voiceBaseline.current;
     setDraft((current) => mergeVoicePatch(current, baseline, previous, patch));
   }
