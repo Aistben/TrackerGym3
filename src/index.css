@@ -221,3 +221,14 @@ body { font-variant-numeric: tabular-nums; }
 .diary-actions > button + button { border-left: 1px solid rgb(221 213 255 / .12); }
 .diary-actions > button:hover { background: rgb(168 85 247 / .06); }
 .diary-actions svg { flex-shrink: 0; }
+
+/* Microphone bars are driven by actual analyser samples, never a fake loop. */
+.voice-meter { display: flex; align-items: center; justify-content: center; gap: .3rem; height: 5rem; border: 1px solid rgb(172 154 205 / .15); border-radius: 1rem; background: rgb(19 19 30 / .45); }
+.voice-meter > span { width: .3rem; height: 4px; border-radius: 1rem; background: #ad96cc; }
+.voice-privacy { padding: .75rem; border-radius: .8rem; border: 1px solid rgb(242 169 60 / .18); color: var(--color-mute); font-size: .6875rem; line-height: 1.75; }
+.voice-fields { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.voice-fields > div { border: 1px solid var(--color-line); border-radius: .75rem; padding: .65rem; }
+.voice-fields > div:first-child { grid-column: 1 / -1; }
+.voice-fields dt { font-size: .625rem; color: var(--color-mute); }
+.voice-fields dd { margin-top: .3rem; font-size: .8125rem; overflow-wrap: anywhere; }
+.voice-fields small { font-size: .625rem; color: #c7b4eb; }

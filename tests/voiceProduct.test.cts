@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import VoiceProduct from "../src/components/VoiceProduct";
+import { parseVoiceProduct, spokenNumber } from "../src/lib/voiceProduct";
+
+test("подписанные поля голосом разбираются на название и БЖУ на 100г", () => {
+  const result = parseVoiceProduct("Название — йогурт клубничный. На сто граммов: калории 85, белки 6, жиры 2,5, углеводы 10.");
+  assert.deepEqual(result.patch, { name: "Йогурт клубничный", kcal: "85", protein: "6", fat: "2.5", carbs: "10" });
+  assert.deepEqual(result.warnings, []);
+});
+
+test("словесные числа, нули и дроби поддерживаются без угадывания", () => {
+  for (const [word, value] of [["двести тридцать пять", 235], ["восемьдесят пять", 85], ["ноль", 0], ["два с половиной", 2.5], ["две целых пять десятых", 2.5], ["ноль запятая ноль пять", 0.05], ["три точка 05", 3.05], ["два запятая двадцать пять", 2.25]] as const) assert.equal(spokenNumber(word), value, word);
+  for (const word of ["два три", "сто сто", "-2", "два или три", "2/3", "пятьдесят двадцать"]) assert.equal(spokenNumber(word), null, word);
+  assert.deepEqual(parseVoiceProduct("Калорийность двести тридцать пять, белки шесть, жиры два с половиной, углеводы ноль").patch, { kcal: "235", protein: "6", fat: "2.5", carbs: "0" });
+});
+
+test("единицы и значения в любом порядке не становятся новыми полями", () => {
+  const r = parseVoiceProduct("Белки 6 граммов. Жиры 2,5 г. Углеводы 10. Калории 85 ккал.");
+  assert.deepEqual(r.patch, { protein: "6", fat: "2.5", carbs: "10", kcal: "85" });
+  assert.deepEqual(r.warnings, []);
+  assert.equal(parseVoiceProduct("Калории восемьдесят пять килокалорий").patch.kcal, "85");
+});
+
+test("неподписанные, отрицательные, неоднозначные и слишком большие значения не подставляются", () => {
+  assert.deepEqual(parseVoiceProduct("Йогурт 85 6 2 10").patch, {});
+  for (const text of ["Жиры -5", "Жиры минус пять", "Жиры 101", "Калории 1001", "Белки два или три", "Белки 2 мг"]) {
+    const result = parseVoiceProduct(text);
+    assert.deepEqual(result.patch, {}, text); assert.ok(result.warnings.length, text);
+  }
+  assert.equal(parseVoiceProduct("Название Белкина еда. Белки 5").patch.name, "Белкина еда");
+});
+
+test("значения на порцию или иную массу не попадают в поля на 100г", () => {
+  for (const basis of ["на порцию", "на одну порцию", "на 200 граммов", "на пятьдесят грамм", "на 250 мл"]) {
+    const result = parseVoiceProduct(`Название йогурт. ${basis}. Калории 85 белки 6 жиры 2 углеводы 10`);
+    assert.deepEqual(result.patch, { name: "Йогурт" }, basis); assert.ok(result.warnings.length);
+  }
+  assert.equal(parseVoiceProduct("На 100 мл. Калории 50").patch.kcal, "50");
+});
+
+test("повторённое поле использует последнюю явно распознанную величину", () => {
+  assert.equal(parseVoiceProduct("Жиры 5. Жиры 2,5").patch.fat, "2.5");
+  assert.equal(parseVoiceProduct("Жиры 5. Жиры непонятно").patch.fat, undefined);
+});
+
+test("экран без поддержки речи оставляет ручной ввод и раскрывает ограничения", () => {
+  const html = renderToStaticMarkup(React.createElement(VoiceProduct, { initial: { name: "Мой продукт" }, onPatch: () => {}, onDone: () => {}, onCancel: () => {} }));
+  for (const text of ["Голосовой ввод недоступен", "звук может отправляться", "Приложение не сохраняет аудио", "Продукт не сохраняется автоматически", "Мой продукт", "Отмена"]) assert.ok(html.includes(text), text);
+  assert.equal((html.match(/<span><\/span>/g) ?? []).length, 17);
+  assert.match(html, /disabled=""[^>]*>Начать запись/);
+});
+
+test("дробная масса базы не принимается за стандартные 100г", () => {
+  for (const basis of ["на 100.5 граммов", "на 100,5 г", "на 0.1 кг"]) {
+    const result = parseVoiceProduct(`${basis}. Калории 85 белки 6`);
+    if (basis.includes("кг")) {
+      // Unrecognised units must never be silently treated as a numeric field.
+      assert.ok(result.patch.kcal === undefined || result.warnings.length);
+    } else {
+      assert.equal(result.patch.kcal, undefined); assert.ok(result.warnings.length);
+    }
+  }
+});
