@@ -132,3 +132,13 @@ test("название на -на не считается указанием м�
   assert.equal(parseVoiceProduct("Сметана на 200 граммов жиры 20 калорий 200").patch.fat, undefined);
   assert.equal(parseVoiceProduct("Молоко 2,5%").patch.name, "Молоко 2,5%");
 });
+
+test("пустое событие распознавания не считается полученными словами, даже с прежним текстом", () => {
+  for (const results of [[], [{ isFinal: false, 0: { transcript: "  " } }], [{ isFinal: true, 0: { transcript: "" } }]]) {
+    const result = readVoiceResults("Соус калории 200", results);
+    assert.equal(result.visible, "Соус калории 200");
+    assert.equal(result.hasWords, false);
+    assert.equal(result.hasInterim, false);
+  }
+  assert.equal(readVoiceResults("", [{ isFinal: false, 0: { transcript: "Майонез" } }]).hasWords, true);
+});

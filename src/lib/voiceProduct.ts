@@ -111,9 +111,13 @@ export interface VoiceSpeechResult { isFinal: boolean; 0: { transcript: string }
  */
 export function readVoiceResults(prefix: string, results: { length: number; [index: number]: VoiceSpeechResult }) {
   const final: string[] = [], partial: string[] = [];
-  for (let i = 0; i < results.length; i++) (results[i].isFinal ? final : partial).push(results[i][0].transcript);
+  for (let i = 0; i < results.length; i++) {
+    const result = results[i];
+    const text = result?.[0]?.transcript ?? "";
+    if (text.trim()) (result.isFinal ? final : partial).push(text);
+  }
   const finalText = [prefix, ...final].filter(Boolean).join(" ").slice(0, 10000);
-  return { finalText, visible: [finalText, ...partial].filter(Boolean).join(" ").slice(0, 10000), hasInterim: partial.length > 0 };
+  return { finalText, visible: [finalText, ...partial].filter(Boolean).join(" ").slice(0, 10000), hasInterim: partial.length > 0, hasWords: final.length > 0 || partial.length > 0 };
 }
 
 
