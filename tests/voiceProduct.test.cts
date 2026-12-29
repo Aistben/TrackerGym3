@@ -3,7 +3,7 @@ import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import VoiceProduct from "../src/components/VoiceProduct";
-import { parseVoiceProduct, spokenNumber } from "../src/lib/voiceProduct";
+import { parseVoiceProduct, spokenNumber, readVoiceResults } from "../src/lib/voiceProduct";
 
 test("подписанные поля голосом разбираются на название и БЖУ на 100г", () => {
   const result = parseVoiceProduct("Название — йогурт клубничный. На сто граммов: калории 85, белки 6, жиры 2,5, углеводы 10.");
@@ -49,7 +49,9 @@ test("повторённое поле использует последнюю я
 test("экран без поддержки речи оставляет ручной ввод и раскрывает ограничения", () => {
   const html = renderToStaticMarkup(React.createElement(VoiceProduct, { initial: { name: "Мой продукт" }, onPatch: () => {}, onDone: () => {}, onCancel: () => {} }));
   for (const text of ["Голосовой ввод недоступен", "звук может отправляться", "Приложение не сохраняет аудио", "Продукт не сохраняется автоматически", "Мой продукт", "Отмена"]) assert.ok(html.includes(text), text);
-  assert.equal((html.match(/<span><\/span>/g) ?? []).length, 17);
+  assert.ok(html.includes("микрофон клавиатуры"));
+  assert.ok(html.includes("Распознанная речь"));
+  assert.ok(html.includes("textarea"));
   assert.match(html, /disabled=""[^>]*>Начать запись/);
 });
 
@@ -63,4 +65,41 @@ test("дробная масса базы не принимается за ста
       assert.equal(result.patch.kcal, undefined); assert.ok(result.warnings.length);
     }
   }
+});
+
+
+test("промежуточные слова доступны для предпросмотра, но не выдаются за окончательные", () => {
+  const result = readVoiceResults("", [{ isFinal: false, 0: { transcript: "Название йогурт белки 6" } }]);
+  assert.equal(result.finalText, "");
+  assert.equal(result.visible, "Название йогурт белки 6");
+  assert.equal(result.hasInterim, true);
+  assert.deepEqual(parseVoiceProduct(result.finalText).patch, {});
+  assert.equal(parseVoiceProduct(result.visible).patch.protein, "6");
+});
+
+test("повторные накопительные события не дублируют текст и учитывают исправления браузера", () => {
+  const prefix = "Название йогурт";
+  const first = readVoiceResults(prefix, [{ isFinal: false, 0: { transcript: "Жиры 25" } }]);
+  const second = readVoiceResults(prefix, [{ isFinal: true, 0: { transcript: "Жиры 2,5" } }]);
+  assert.equal(first.visible, "Название йогурт Жиры 25");
+  assert.equal(second.finalText, "Название йогурт Жиры 2,5");
+  assert.equal(second.hasInterim, false);
+  assert.equal(parseVoiceProduct(second.finalText).patch.fat, "2.5");
+});
+
+test("продолжение диктовки сохраняет прошлые поля и новые предварительные слова", () => {
+  const result = readVoiceResults("Название йогурт Калории 85", [
+    { isFinal: true, 0: { transcript: "Белки 6" } },
+    { isFinal: false, 0: { transcript: "Жиры 2,5" } },
+  ]);
+  assert.equal(result.finalText, "Название йогурт Калории 85 Белки 6");
+  assert.equal(parseVoiceProduct(result.visible).patch.fat, "2.5");
+  assert.equal(parseVoiceProduct(result.finalText).patch.fat, undefined);
+});
+
+test("без сервиса речи можно проверить текст, вставленный или введённый клавиатурой", () => {
+  const html = renderToStaticMarkup(React.createElement(VoiceProduct, { initial: {}, onPatch: () => {}, onDone: () => {}, onCancel: () => {} }));
+  assert.ok(html.includes("Повторить без индикатора микрофона"));
+  assert.ok(html.includes("Можно вставить текст или нажать микрофон на клавиатуре телефона"));
+  assert.ok(!html.includes('readonly=""'));
 });

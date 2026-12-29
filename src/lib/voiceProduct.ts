@@ -94,3 +94,14 @@ export function parseVoiceProduct(transcript: string): VoiceProductResult {
   }
   return { patch, warnings: [...new Set(warnings)] };
 }
+
+export interface VoiceSpeechResult { isFinal: boolean; 0: { transcript: string } }
+/** Web Speech results are cumulative within one attempt, not text to append
+ * on every event. Preserve the latest interim hypothesis for explicit review.
+ */
+export function readVoiceResults(prefix: string, results: { length: number; [index: number]: VoiceSpeechResult }) {
+  const final: string[] = [], partial: string[] = [];
+  for (let i = 0; i < results.length; i++) (results[i].isFinal ? final : partial).push(results[i][0].transcript);
+  const finalText = [prefix, ...final].filter(Boolean).join(" ").slice(0, 10000);
+  return { finalText, visible: [finalText, ...partial].filter(Boolean).join(" ").slice(0, 10000), hasInterim: partial.length > 0 };
+}
