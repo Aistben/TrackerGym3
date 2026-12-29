@@ -57,13 +57,6 @@ export function spokenNumber(text: string): number | null {
 /** A leading product name is implicit; nutrition values still require labels. */
 export function parseVoiceProduct(transcript: string): VoiceProductResult {
   let text = transcript.toLowerCase().replace(/ё/g, "е").replace(/[–—]/g, " ");
-  const numericTail = ["\\d+(?:[.,]\\d+)?", ...Object.keys(numbers)].join("|");
-  text = text.replace(new RegExp(`(${numericTail})\\s+(?:ккал|килокалорий|калорий)(?=[\\s.,;:]|$)`, "gu"), (match: string, numeric: string, offset: number, whole: string) => {
-    const rest = whole.slice(offset + match.length).replace(/^[\s,:;.]+/, "");
-    // «углеводов 4 калорий 200»: calories is the NEXT label, not a unit of 4.
-    const first = rest.match(/^[\p{L}\d]+/u)?.[0] ?? "";
-    return /^\d/.test(first) || numbers[first] !== undefined ? match : numeric;
-  });
   const patch: VoiceProductPatch = {};
   const warnings: string[] = [];
   const label = /название|калорийность|калори[ийяю]+|килокалори[ийяю]+|ккал|бел(?:ки|ок|ка|ков)|(?:жир|жор|жар)(?:ы|а|ов)?|углевод(?:ы|ов|а)?/gu;
@@ -87,7 +80,7 @@ export function parseVoiceProduct(transcript: string): VoiceProductResult {
     let content = text.slice(a.index! + word.length, anchors[i + 1]?.index ?? text.length).trim();
     // Basis declaration can occur between name and values; it is never a value.
     content = content.replace(/(?:^|[\s.,;:])на\s+.+?\s*(?:грамм(?:а|ов)?|миллилитр(?:а|ов)?|мл|г)(?=[\s,:;.!?]|$)/gu, " ").replace(/(?:^|[\s.,;:])на\s+(?:одну\s+)?порци[юи]/gu, " ");
-    content = content.replace(/^[\s,:;.]+|[\s,:;.]+$/g, "").replace(/^(?:это|равно|составляют|составляет)\s+/u, "");
+    content = content.replace(/^[\s,:;.!?…]+|[\s,:;.!?…]+$/g, "").replace(/^(?:это|равно|составляют|составляет)\s+/u, "");
     if (key === "name") {
       const name = cleanName(content);
       if (name) patch.name = name.charAt(0).toUpperCase() + name.slice(1);
@@ -95,6 +88,10 @@ export function parseVoiceProduct(transcript: string): VoiceProductResult {
     }
     if (badBasis) continue;
     content = content.replace(/\s*(?:грамм(?:а|ов)?|г|килокалори[ийяю]+|ккал)\.?\s*$/u, "").trim();
+    // Connectors belong to the transition to the next labelled field, not
+    // to its predecessor's number. Never discard arbitrary unknown words.
+    if (anchors[i + 1]) content = content.replace(/\s+(?:и|а|далее|затем)$/u, "").replace(/[\s,:;.!?…]+$/g, "");
+    if (!content) continue; // An unfinished label (or trailing kcal unit).
     const value = spokenNumber(content);
     const max = key === "kcal" ? 1000 : 100;
     if (value === null || !Number.isFinite(value) || value < 0 || value > max) {

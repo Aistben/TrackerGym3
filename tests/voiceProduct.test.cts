@@ -169,3 +169,44 @@ test("распознанные жоры и жары работают как ко
   }
   assert.deepEqual(parseVoiceProduct("Пять белки 5").patch, { protein: "5" });
 });
+
+
+test("жиры заполняются при первом результате с пунктуацией сервиса речи", () => {
+  for (const ending of ["", ".", "!", "?", "…", ",", ";"]) {
+    for (const label of ["Жиры", "Белки", "Углеводы"]) {
+      const key = label === "Жиры" ? "fat" : label === "Белки" ? "protein" : "carbs";
+      assert.equal(parseVoiceProduct(`${label}: 20${ending}`).patch[key], "20");
+    }
+  }
+});
+
+test("незаконченная команда калорий не поглощает предыдущее число жиров", () => {
+  for (const label of ["калорий", "калории", "ккал"]) {
+    assert.equal(parseVoiceProduct(`Шоколад жиры 20 ${label}`).patch.fat, "20");
+    assert.deepEqual(parseVoiceProduct(`Шоколад жиры 20 ${label} 320`).patch,
+      { name: "Шоколад", fat: "20", kcal: "320" });
+  }
+});
+
+test("связки между командами не мешают первому заполнению, неизвестные слова не угадываются", () => {
+  for (const link of ["и", "а", "далее", "затем"]) {
+    assert.deepEqual(parseVoiceProduct(`Жиры 20 ${link} углеводы 10`).patch, { fat: "20", carbs: "10" });
+  }
+  for (const text of ["Жиры 20 или 30", "Жиры -20!", "Жиры 20 мг!", "Жиры 20 непонятно белки 5"]) {
+    assert.equal(parseVoiceProduct(text).patch.fat, undefined, text);
+  }
+});
+
+test("первое событие с жирами немедленно обновляет форму без повторения", () => {
+  const initial = { name: "Шоколад", kcal: "320", protein: "5", fat: "", carbs: "" };
+  for (const isFinal of [false, true]) {
+    const { visible } = readVoiceResults("Шоколад калории 320 белки 5.", [
+      { isFinal, 0: { transcript: "Жиры 20!" } },
+    ]);
+    const patch = parseVoiceProduct(visible).patch;
+    const draft = mergeVoicePatch(initial, initial, {}, patch);
+    assert.equal(draft.fat, "20");
+    assert.equal(draft.protein, "5");
+    assert.equal(draft.kcal, "320");
+  }
+});
