@@ -66,7 +66,7 @@ export function parseVoiceProduct(transcript: string): VoiceProductResult {
   });
   const patch: VoiceProductPatch = {};
   const warnings: string[] = [];
-  const label = /название|калорийность|калори[ийяю]+|килокалори[ийяю]+|ккал|бел(?:ки|ок|ка|ков)|жир(?:ы|а|ов)?|углевод(?:ы|ов|а)?/gu;
+  const label = /название|калорийность|калори[ийяю]+|килокалори[ийяю]+|ккал|бел(?:ки|ок|ка|ков)|(?:жир|жор|жар)(?:ы|а|ов)?|углевод(?:ы|ов|а)?/gu;
   const matches = [...text.matchAll(label)];
   // Cyrillic word boundaries are not supported by JS \b. Check letters explicitly.
   const anchors = matches.filter((m) => !/[\p{L}]/u.test(text[m.index! - 1] ?? "") && !/[\p{L}]/u.test(text[m.index! + m[0].length] ?? ""));
@@ -76,14 +76,14 @@ export function parseVoiceProduct(transcript: string): VoiceProductResult {
   const prefix = cleanName(text.slice(0, anchors[0]?.index ?? text.length));
   // A name can arrive alone before the nutrient values. Do not turn an unlabeled
   // list of numbers into a food name or infer their nutritional meaning.
-  if (prefix && /\p{L}/u.test(prefix) && (anchors.length || (prefix.match(/\d+(?:[.,]\d+)?/g) ?? []).length <= 1)) patch.name = prefix.charAt(0).toUpperCase() + prefix.slice(1);
+  if (prefix && spokenNumber(prefix) === null && /\p{L}/u.test(prefix) && (anchors.length || (prefix.match(/\d+(?:[.,]\d+)?/g) ?? []).length <= 1)) patch.name = prefix.charAt(0).toUpperCase() + prefix.slice(1);
   if (!anchors.length) return { patch, warnings: prefix && !patch.name ? ["Не удалось разобрать значения."] : [] };
   const basis = [...text.matchAll(/(?:^|[\s.,;:])на\s+([^:;!?]+?)\s*(?:грамм(?:а|ов)?|миллилитр(?:а|ов)?|мл|г)(?=[\s,:;.!?]|$)/gu)];
   const badBasis = /(?:^|[\s.,;:])на\s+(?:одну\s+)?порци[юи]/u.test(text) || basis.some((m) => spokenNumber(m[1]) !== 100);
   if (badBasis) warnings.push("Форма рассчитана на 100 г / 100 мл. Значения на порцию или другую массу не подставлены — пересчитай их вручную.");
   for (let i = 0; i < anchors.length; i++) {
     const a = anchors[i], word = a[0];
-    const key: VoiceProductKey = word === "название" ? "name" : /^(кал|кил|ккал)/.test(word) ? "kcal" : word.startsWith("бел") ? "protein" : word.startsWith("жир") ? "fat" : "carbs";
+    const key: VoiceProductKey = word === "название" ? "name" : /^(кал|кил|ккал)/.test(word) ? "kcal" : word.startsWith("бел") ? "protein" : /^(жир|жор|жар)/.test(word) ? "fat" : "carbs";
     let content = text.slice(a.index! + word.length, anchors[i + 1]?.index ?? text.length).trim();
     // Basis declaration can occur between name and values; it is never a value.
     content = content.replace(/(?:^|[\s.,;:])на\s+.+?\s*(?:грамм(?:а|ов)?|миллилитр(?:а|ов)?|мл|г)(?=[\s,:;.!?]|$)/gu, " ").replace(/(?:^|[\s.,;:])на\s+(?:одну\s+)?порци[юи]/gu, " ");
@@ -98,7 +98,7 @@ export function parseVoiceProduct(transcript: string): VoiceProductResult {
     const value = spokenNumber(content);
     const max = key === "kcal" ? 1000 : 100;
     if (value === null || !Number.isFinite(value) || value < 0 || value > max) {
-      delete patch[key];
+      // A repeated, unfinished command must not erase an earlier value.
       warnings.push(`Не удалось однозначно прочитать поле «${word}». Произнеси его ещё раз с числом (от 0 до ${max}) или исправь вручную.`);
     } else patch[key] = String(Math.round(value * 1000) / 1000);
   }
@@ -121,13 +121,18 @@ export function readVoiceResults(prefix: string, results: { length: number; [ind
 }
 
 
-/** Replace revisable live results, but never roll back a subsequent manual edit. */
+/** Voice commands update only explicitly supplied fields. Missing or revised
+ * recognition fragments are not commands to clear previously filled cells. */
 export function mergeVoicePatch<T extends Record<VoiceProductKey, string>>(current: T, baseline: T, previous: VoiceProductPatch, next: VoiceProductPatch): T {
   const result = { ...current };
   const keys: VoiceProductKey[] = ["name", "kcal", "protein", "fat", "carbs"];
   for (const key of keys) {
-    if (next[key] !== undefined) result[key] = next[key] as T[typeof key];
-    else if (previous[key] !== undefined && current[key] === previous[key]) result[key] = baseline[key];
+    if (next[key] === undefined) continue;
+    // Once nutrition dictation has begun, implicit leading text is no longer
+    // a name edit: mobile recognizers can replace it with a number or fragment.
+    if (key === "name" && current.name !== baseline.name &&
+      [previous.kcal, previous.protein, previous.fat, previous.carbs].some((v) => v !== undefined)) continue;
+    result[key] = next[key] as T[typeof key];
   }
   return result;
 }
