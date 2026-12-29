@@ -6,7 +6,8 @@ import { hasNutrition, lookupBarcode, searchOnline } from "../lib/openfoodfacts"
 import { productMatchesBarcode, sameBarcode } from "../lib/barcode";
 import { searchProducts } from "../lib/search";
 import { Btn, Empty, Field, IconBtn, Sheet, Tabs, noSuggest, numField } from "./ui";
-import VoiceProduct from "./VoiceProduct";
+import VoiceProduct, { type VoiceProductHandle } from "./VoiceProduct";
+import { mergeVoicePatch, type VoiceProductPatch } from "../lib/voiceProduct";
 const Scanner = lazy(() => import("./Scanner"));
 
 type Mode = "search" | "scan" | "form" | "portion";
@@ -54,7 +55,15 @@ export default function AddFood({
   const [refreshingBarcode, setRefreshingBarcode] = useState(false);
   const [deleteProduct, setDeleteProduct] = useState<Product | null>(null);
   const [draft, setDraft] = useState({ ...blankDraft });
-  const [voiceInitial, setVoiceInitial] = useState<typeof blankDraft | null>(null);
+  const voiceRef = useRef<VoiceProductHandle>(null);
+  const voiceBaseline = useRef({ ...blankDraft });
+  const lastVoicePatch = useRef<VoiceProductPatch>({});
+  const draftRef = useRef(draft); draftRef.current = draft;
+  function applyVoicePatch(patch: VoiceProductPatch) {
+    const previous = lastVoicePatch.current; lastVoicePatch.current = patch;
+    const baseline = voiceBaseline.current;
+    setDraft((current) => mergeVoicePatch(current, baseline, previous, patch));
+  }
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -402,7 +411,7 @@ export default function AddFood({
         </div>
 
         <div className="flex gap-2 pt-1">
-          <Btn variant="soft" className="flex-1" onClick={() => setMode("search")}>
+          <Btn variant="soft" className="flex-1" onClick={() => { voiceRef.current?.stop(); setMode("search"); }}>
             Назад
           </Btn>
           <Btn className="flex-[2]" disabled={g <= 0} onClick={confirmAdd}>
@@ -418,12 +427,8 @@ export default function AddFood({
 
   /* ---------- создание / редактирование продукта ---------- */
   if (mode === "form") {
-    if (voiceInitial) return <VoiceProduct initial={voiceInitial}
-      onPatch={(patch) => setDraft({ ...voiceInitial, ...patch })}
-      onCancel={() => { setDraft(voiceInitial); setVoiceInitial(null); }}
-      onDone={() => setVoiceInitial(null)} />;
     return (
-      <div className="space-y-2">
+      <div className="space-y-2" onFocusCapture={(event) => { if (event.target instanceof HTMLInputElement) voiceRef.current?.stop(); }}>
         {notice && <div className="rounded-xl border border-warn/30 bg-warn/10 px-3 py-2 text-[11px] leading-snug text-warn">{notice}</div>}
         <Field label="Название">
           <input className="field compact" {...noSuggest} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
@@ -468,17 +473,14 @@ export default function AddFood({
           ))}
         </div>
         <div className="flex gap-2 pt-1">
-          <Btn variant="soft" size="sm" className="flex-1" onClick={() => setMode("search")}>
+          <Btn variant="soft" size="sm" className="flex-1" onClick={() => { voiceRef.current?.stop(); setMode("search"); }}>
             Назад
           </Btn>
-          <Btn size="sm" className="flex-1" disabled={!draft.name.trim() || !draft.kcal} onClick={saveDraft}>
+          <Btn size="sm" className="flex-1" disabled={!draft.name.trim() || !draft.kcal} onClick={() => { voiceRef.current?.stop(); saveDraft(); }}>
             {editing ? "Сохранить" : "Сохранить в базу"}
           </Btn>
         </div>
-        <Btn variant="soft" size="sm" className="w-full" onClick={() => setVoiceInitial({ ...draft })}>
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="9" y="2" width="6" height="13" rx="3" /><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8" /></svg>
-          Заполнить голосом
-        </Btn>
+        <VoiceProduct ref={voiceRef} onStart={() => { voiceBaseline.current = { ...draftRef.current }; lastVoicePatch.current = {}; }} onPatch={applyVoicePatch} />
       </div>
     );
   }

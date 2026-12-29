@@ -54,32 +54,42 @@ export function spokenNumber(text: string): number | null {
   return Number(`${whole}.${fraction}`);
 }
 
-/** Only explicitly labelled nutrition values, always per 100g/100ml.
- * Parse complete final speech results; interim text is display-only.
- */
+/** A leading product name is implicit; nutrition values still require labels. */
 export function parseVoiceProduct(transcript: string): VoiceProductResult {
   let text = transcript.toLowerCase().replace(/ё/g, "е").replace(/[–—]/g, " ");
   const numericTail = ["\\d+(?:[.,]\\d+)?", ...Object.keys(numbers)].join("|");
-  text = text.replace(new RegExp(`(${numericTail})\\s+(?:ккал|килокалорий|калорий)(?=[\\s.,;:]|$)`, "gu"), "$1");
+  text = text.replace(new RegExp(`(${numericTail})\\s+(?:ккал|килокалорий|калорий)(?=[\\s.,;:]|$)`, "gu"), (match: string, numeric: string, offset: number, whole: string) => {
+    const rest = whole.slice(offset + match.length).replace(/^[\s,:;.]+/, "");
+    // «углеводов 4 калорий 200»: calories is the NEXT label, not a unit of 4.
+    const first = rest.match(/^[\p{L}\d]+/u)?.[0] ?? "";
+    return /^\d/.test(first) || numbers[first] !== undefined ? match : numeric;
+  });
   const patch: VoiceProductPatch = {};
   const warnings: string[] = [];
   const label = /название|калорийность|калори[ийяю]+|килокалори[ийяю]+|ккал|бел(?:ки|ок|ка|ков)|жир(?:ы|а|ов)?|углевод(?:ы|ов|а)?/gu;
   const matches = [...text.matchAll(label)];
   // Cyrillic word boundaries are not supported by JS \b. Check letters explicitly.
   const anchors = matches.filter((m) => !/[\p{L}]/u.test(text[m.index! - 1] ?? "") && !/[\p{L}]/u.test(text[m.index! + m[0].length] ?? ""));
-  if (!anchors.length) return { patch, warnings: transcript.trim() ? ["Не найдены подписи полей. Скажи: «Название… Калории… Белки… Жиры… Углеводы…»."] : [] };
-  const basis = [...text.matchAll(/на\s+([^:;!?]+?)\s*(?:грамм(?:а|ов)?|миллилитр(?:а|ов)?|мл|г)(?=[\s,:;.!?]|$)/gu)];
-  const badBasis = /на\s+(?:одну\s+)?порци[юи]/u.test(text) || basis.some((m) => spokenNumber(m[1]) !== 100);
+  const cleanName = (value: string) => value
+    .replace(/(?:^|[\s.,;:])на\s+.+?\s*(?:грамм(?:а|ов)?|миллилитр(?:а|ов)?|мл|г)(?=[\s,:;.!?]|$)/gu, " ")
+    .replace(/[«»"]/g, "").replace(/^[\s,:;.]+|[\s,:;.]+$/g, "").trim();
+  const prefix = cleanName(text.slice(0, anchors[0]?.index ?? text.length));
+  // A name can arrive alone before the nutrient values. Do not turn an unlabeled
+  // list of numbers into a food name or infer their nutritional meaning.
+  if (prefix && /\p{L}/u.test(prefix) && (anchors.length || (prefix.match(/\d+(?:[.,]\d+)?/g) ?? []).length <= 1)) patch.name = prefix.charAt(0).toUpperCase() + prefix.slice(1);
+  if (!anchors.length) return { patch, warnings: prefix && !patch.name ? ["Не удалось разобрать значения."] : [] };
+  const basis = [...text.matchAll(/(?:^|[\s.,;:])на\s+([^:;!?]+?)\s*(?:грамм(?:а|ов)?|миллилитр(?:а|ов)?|мл|г)(?=[\s,:;.!?]|$)/gu)];
+  const badBasis = /(?:^|[\s.,;:])на\s+(?:одну\s+)?порци[юи]/u.test(text) || basis.some((m) => spokenNumber(m[1]) !== 100);
   if (badBasis) warnings.push("Форма рассчитана на 100 г / 100 мл. Значения на порцию или другую массу не подставлены — пересчитай их вручную.");
   for (let i = 0; i < anchors.length; i++) {
     const a = anchors[i], word = a[0];
     const key: VoiceProductKey = word === "название" ? "name" : /^(кал|кил|ккал)/.test(word) ? "kcal" : word.startsWith("бел") ? "protein" : word.startsWith("жир") ? "fat" : "carbs";
     let content = text.slice(a.index! + word.length, anchors[i + 1]?.index ?? text.length).trim();
     // Basis declaration can occur between name and values; it is never a value.
-    content = content.replace(/на\s+.+?\s*(?:грамм(?:а|ов)?|миллилитр(?:а|ов)?|мл|г)(?=[\s,:;.!?]|$)/gu, " ").replace(/на\s+(?:одну\s+)?порци[юи]/gu, " ");
+    content = content.replace(/(?:^|[\s.,;:])на\s+.+?\s*(?:грамм(?:а|ов)?|миллилитр(?:а|ов)?|мл|г)(?=[\s,:;.!?]|$)/gu, " ").replace(/(?:^|[\s.,;:])на\s+(?:одну\s+)?порци[юи]/gu, " ");
     content = content.replace(/^[\s,:;.]+|[\s,:;.]+$/g, "").replace(/^(?:это|равно|составляют|составляет)\s+/u, "");
     if (key === "name") {
-      const name = content.replace(/[«»"]/g, "").trim();
+      const name = cleanName(content);
       if (name) patch.name = name.charAt(0).toUpperCase() + name.slice(1);
       continue;
     }
@@ -104,4 +114,16 @@ export function readVoiceResults(prefix: string, results: { length: number; [ind
   for (let i = 0; i < results.length; i++) (results[i].isFinal ? final : partial).push(results[i][0].transcript);
   const finalText = [prefix, ...final].filter(Boolean).join(" ").slice(0, 10000);
   return { finalText, visible: [finalText, ...partial].filter(Boolean).join(" ").slice(0, 10000), hasInterim: partial.length > 0 };
+}
+
+
+/** Replace revisable live results, but never roll back a subsequent manual edit. */
+export function mergeVoicePatch<T extends Record<VoiceProductKey, string>>(current: T, baseline: T, previous: VoiceProductPatch, next: VoiceProductPatch): T {
+  const result = { ...current };
+  const keys: VoiceProductKey[] = ["name", "kcal", "protein", "fat", "carbs"];
+  for (const key of keys) {
+    if (next[key] !== undefined) result[key] = next[key] as T[typeof key];
+    else if (previous[key] !== undefined && current[key] === previous[key]) result[key] = baseline[key];
+  }
+  return result;
 }

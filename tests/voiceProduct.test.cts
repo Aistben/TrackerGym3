@@ -3,7 +3,7 @@ import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import VoiceProduct from "../src/components/VoiceProduct";
-import { parseVoiceProduct, spokenNumber, readVoiceResults } from "../src/lib/voiceProduct";
+import { parseVoiceProduct, spokenNumber, readVoiceResults, mergeVoicePatch } from "../src/lib/voiceProduct";
 
 test("подписанные поля голосом разбираются на название и БЖУ на 100г", () => {
   const result = parseVoiceProduct("Название — йогурт клубничный. На сто граммов: калории 85, белки 6, жиры 2,5, углеводы 10.");
@@ -46,13 +46,12 @@ test("повторённое поле использует последнюю я
   assert.equal(parseVoiceProduct("Жиры 5. Жиры непонятно").patch.fat, undefined);
 });
 
-test("экран без поддержки речи оставляет ручной ввод и раскрывает ограничения", () => {
-  const html = renderToStaticMarkup(React.createElement(VoiceProduct, { initial: { name: "Мой продукт" }, onPatch: () => {}, onDone: () => {}, onCancel: () => {} }));
-  for (const text of ["Голосовой ввод недоступен", "звук может отправляться", "Приложение не сохраняет аудио", "Продукт не сохраняется автоматически", "Мой продукт", "Отмена"]) assert.ok(html.includes(text), text);
-  assert.ok(html.includes("микрофон клавиатуры"));
-  assert.ok(html.includes("Распознанная речь"));
-  assert.ok(html.includes("textarea"));
-  assert.match(html, /disabled=""[^>]*>Начать запись/);
+test("компактный голосовой ввод без отдельного экрана и лишних действий", () => {
+  const html = renderToStaticMarkup(React.createElement(VoiceProduct, { onStart: () => {}, onPatch: () => {} }));
+  assert.ok(html.includes("Записать голосом"));
+  assert.ok(html.includes("Голосовой ввод недоступен"));
+  for (const text of ["Продолжить диктовку", "Повторить без индикатора", "Проверить в форме", "Назови поля", "textarea", "voice-fields"]) assert.ok(!html.includes(text), text);
+  assert.match(html, /disabled=""[^>]*>Записать голосом/);
 });
 
 test("дробная масса базы не принимается за стандартные 100г", () => {
@@ -97,9 +96,39 @@ test("продолжение диктовки сохраняет прошлые 
   assert.equal(parseVoiceProduct(result.finalText).patch.fat, undefined);
 });
 
-test("без сервиса речи можно проверить текст, вставленный или введённый клавиатурой", () => {
-  const html = renderToStaticMarkup(React.createElement(VoiceProduct, { initial: {}, onPatch: () => {}, onDone: () => {}, onCancel: () => {} }));
-  assert.ok(html.includes("Повторить без индикатора микрофона"));
-  assert.ok(html.includes("Можно вставить текст или нажать микрофон на клавиатуре телефона"));
-  assert.ok(!html.includes('readonly=""'));
+test("без сервиса речи форма не заменяется отдельным предпросмотром", () => {
+  const html = renderToStaticMarkup(React.createElement(VoiceProduct, { onStart: () => {}, onPatch: () => {} }));
+  assert.ok(html.includes("Поля можно заполнить вручную"));
+  assert.ok(!html.includes("<dl"));
+});
+
+const baseline = { name: "Исходное", kcal: "100", protein: "1", fat: "2", carbs: "3", brand: "Бренд" };
+test("неявное название распознаётся без слова название, в том числе отдельно", () => {
+  assert.deepEqual(parseVoiceProduct("Майонез").patch, { name: "Майонез" });
+  assert.deepEqual(parseVoiceProduct("Соус. Жира 20 белков 2 углеводов 4 калорий 200").patch, { name: "Соус", fat: "20", protein: "2", carbs: "4", kcal: "200" });
+  assert.deepEqual(parseVoiceProduct("Печенье шоколадное: калорий 450 жира 20 белки 7 углеводы 60").patch, { name: "Печенье шоколадное", kcal: "450", fat: "20", protein: "7", carbs: "60" });
+});
+
+test("все перестановки показателей сохраняют название и числа", () => {
+  const permute = (parts: string[]): string[][] => parts.length ? parts.flatMap((part, i) => permute(parts.filter((_, j) => i !== j)).map((rest) => [part, ...rest])) : [[]];
+  for (const parts of permute(["калории 450", "жиры 20", "белки 7", "углеводы 60"])) {
+    assert.deepEqual(parseVoiceProduct(`Печенье шоколадное. ${parts.join(", ")}`).patch, { name: "Печенье шоколадное", kcal: "450", fat: "20", protein: "7", carbs: "60" });
+  }
+});
+
+test("исправление промежуточных чисел обновляет те же поля и убирает отменённые значения", () => {
+  const first = { name: "Печенье", fat: "25" };
+  const current = mergeVoicePatch(baseline, baseline, {}, first);
+  assert.equal(current.fat, "25");
+  const corrected = mergeVoicePatch(current, baseline, first, { name: "Печенье", fat: "2.5" });
+  assert.equal(corrected.fat, "2.5"); assert.equal(corrected.brand, "Бренд");
+  const removed = mergeVoicePatch(corrected, baseline, { name: "Печенье", fat: "2.5" }, { name: "Печенье" });
+  assert.equal(removed.fat, baseline.fat);
+  assert.equal(mergeVoicePatch({ ...corrected, fat: "7" }, baseline, { fat: "2.5" }, {}).fat, "7");
+});
+
+test("название на -на не считается указанием массы на порцию", () => {
+  assert.deepEqual(parseVoiceProduct("Сметана жиры 20 граммов белки 2 калорий 200").patch, { name: "Сметана", fat: "20", protein: "2", kcal: "200" });
+  assert.equal(parseVoiceProduct("Сметана на 200 граммов жиры 20 калорий 200").patch.fat, undefined);
+  assert.equal(parseVoiceProduct("Молоко 2,5%").patch.name, "Молоко 2,5%");
 });
