@@ -222,7 +222,7 @@ body { font-variant-numeric: tabular-nums; }
 .diary-actions > button:hover { background: rgb(168 85 247 / .06); }
 .diary-actions svg { flex-shrink: 0; }
 
-/* Inline recording indicator. Bars follow analyser samples or speech events. */
+/* Inline indicator follows recognition sound/speech events, not a second mic stream. */
 .voice-recording { display: flex; align-items: center; gap: .75rem; padding: .5rem .65rem; border: 1px solid rgb(172 154 205 / .2); border-radius: .85rem; background: rgb(19 19 30 / .35); }
 .voice-meter { display: flex; align-items: center; justify-content: center; gap: .25rem; height: 2.5rem; }
 .voice-meter > span { width: .25rem; height: 4px; border-radius: 1rem; background: #ad96cc; }
